@@ -9,6 +9,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ number: 
   const order = await prisma.order.findFirst({ where: { number, customerPhone: phone }, include: orderInclude });
   if (!order) return NextResponse.json({ error: 'Order not found for that reference and phone.' }, { status: 404 });
   return NextResponse.json({ number: order.number, status: order.status, paymentStatus: order.paymentStatus,
+    paymentVerificationStatus: order.paymentVerificationStatus, paymentMethodChoice: order.paymentMethodChoice,
+    branch: order.branch ? { name: order.branch.name, address: order.branch.address, phone: order.branch.phone } : null,
+    estimatedReadyAt: order.estimatedReadyAt,
     service: order.service, grandTotal: Number(order.grandTotal), pickupAt: order.pickupAt,
     table: order.table?.number ?? null, createdAt: order.createdAt,
     items: order.items.map((i) => ({ menuItemId: i.menuItemId, name: i.nameSnapshot, quantity: i.quantity,

@@ -4,6 +4,7 @@ import EntityManager, { FieldInput, Flash, type FieldDef, type Row } from '@/com
 import { getCurrentUser, hasPermission } from '@/lib/auth/session';
 import { prisma } from '@/lib/db/prisma';
 import { formatPrice } from '@/lib/format';
+import BranchMenuSection from '@/components/admin/BranchMenuSection';
 
 const BACK = '/admin/menu';
 const categoryFields = (parents: { id: string; name: string }[]): FieldDef[] => [
@@ -18,16 +19,6 @@ const categoryFields = (parents: { id: string; name: string }[]): FieldDef[] => 
   { name: 'dineInEnabled', label: 'Dine-in', type: 'checkbox' },
   { name: 'pickupEnabled', label: 'Pickup', type: 'checkbox' },
   { name: 'deliveryEnabled', label: 'Delivery', type: 'checkbox' },
-];
-const PROMOTION: FieldDef[] = [
-  { name: 'name', label: 'Promotion name', required: true },
-  { name: 'description', label: 'Description', type: 'textarea' },
-  { name: 'code', label: 'Code (optional)' },
-  { name: 'discountType', label: 'Discount type', type: 'select', options: ['PERCENT', 'FIXED'] },
-  { name: 'discountValue', label: 'Discount value (% or PKR)', type: 'number', step: '0.01' },
-  { name: 'startsAt', label: 'Starts', type: 'datetime-local' },
-  { name: 'endsAt', label: 'Ends', type: 'datetime-local' },
-  { name: 'isActive', label: 'Active', type: 'checkbox' },
 ];
 
 type ItemRow = Awaited<ReturnType<typeof loadItems>>[number];
@@ -127,7 +118,7 @@ function ItemForm({ item, categories, stations, currency }: { item?: ItemRow; ca
   );
 }
 
-export default async function AdminMenuPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
+export default async function AdminMenuPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string; branch?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect('/login?next=/admin/menu');
   if (!hasPermission(user, 'menu.view')) {
@@ -204,8 +195,13 @@ export default async function AdminMenuPage({ searchParams }: { searchParams: Pr
             </details>
           ) : <p className="mt-4 text-sm text-neutral-500">Add a category above before creating dishes.</p>}
         </section>
-        <EntityManager title="Promotions" entity="promotion" backTo={BACK} fields={PROMOTION} rows={plain(promotions)}
-          summary={(r) => `${r.name}${r.code ? ` (${r.code})` : ''} ${r.isActive ? '' : '(inactive)'}`} />
+        <BranchMenuSection user={user} branchId={(await searchParams).branch} currency={currency} />
+        <section className="rounded-lg border border-neutral-200 bg-white p-4">
+          <h2 className="font-semibold">Promotions</h2>
+          <p className="mt-1 text-sm text-neutral-500">{promotions.length} promotions configured.
+            Percentage, fixed, coupon and BOGO offers, banners and the newsletter are managed in{' '}
+            <a className="underline" href="/admin/promotions">Admin → Promotions</a>.</p>
+        </section>
       </div>
     </div>
   );

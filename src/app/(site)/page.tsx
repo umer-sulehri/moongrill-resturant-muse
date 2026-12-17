@@ -5,6 +5,9 @@ import MenuItemCard from '@/components/site/MenuItemCard';
 import NewsletterForm from '@/components/site/NewsletterForm';
 import { formatPrice } from '@/lib/format';
 import { getSiteData } from '@/server/cms';
+import { selectedBranchCookie } from '@/server/branch-cookie';
+import { listPromoBanners } from '@/server/promotions';
+import { listPublishedFeedback } from '@/server/feedback';
 
 function SectionHeading({ sub, title }: { sub?: string | null; title: string }) {
   return (
@@ -17,7 +20,7 @@ function SectionHeading({ sub, title }: { sub?: string | null; title: string }) 
 }
 
 export default async function HomePage() {
-  const data = await getSiteData();
+  const data = await getSiteData(await selectedBranchCookie());
   if (!data) return null;
   const { settings: s, sections, categories, featuredItems, testimonials, gallery, events, promotions } = data;
   const about = sections.find((x) => x.type === 'ABOUT');
@@ -27,10 +30,32 @@ export default async function HomePage() {
   const custom = sections.filter((x) => x.type === 'CUSTOM');
   const featuredDish = featuredItems[0];
   const currency = data.restaurant.currency;
+  const branchId = await selectedBranchCookie();
+  const [banners, guestFeedback] = await Promise.all([
+    listPromoBanners(data.restaurant.id, branchId).catch(() => []),
+    listPublishedFeedback(data.restaurant.id, branchId).catch(() => ({ items: [], summary: { count: 0, average: 0, distribution: [0,0,0,0,0] } })),
+  ]);
 
   return (
     <>
       <HeroSlider slides={data.heroSlides} />
+
+      {banners.length > 0 && (
+        <section aria-label="Promotions" className="bg-gold text-black">
+          <div className="mx-auto grid max-w-7xl gap-4 px-4 py-6 sm:grid-cols-2">
+            {banners.map((b) => (
+              <div key={b.id} className="flex items-center gap-4">
+                {b.bannerImagePath && <Image src={b.bannerImagePath} alt="" width={96} height={64}
+                  className="h-16 w-24 rounded-sm object-cover" />}
+                <div>
+                  <p className="font-display text-2xl">{b.bannerTitle ?? b.name}</p>
+                  {b.bannerText && <p className="text-sm">{b.bannerText}</p>}
+                  {b.code && <p className="mt-1 text-xs font-semibold uppercase tracking-widest">Code: {b.code}</p>}
+                </div>
+              </div>))}
+          </div>
+        </section>
+      )}
 
       {promotions.length > 0 && (
         <section className="border-y border-gold/30 bg-eerie-1" aria-label="Current offers">
@@ -143,6 +168,25 @@ export default async function HomePage() {
                 </figcaption>
               </figure>
             ))}
+          </div>
+        </section>
+      )}
+
+      {guestFeedback.items.length > 0 && (
+        <section className="mx-auto max-w-7xl px-4 py-20" aria-label="Guest feedback">
+          <SectionHeading sub={`Rated ${guestFeedback.summary.average} of 5 from ${guestFeedback.summary.count} reviews`}
+            title="Recent guest feedback" />
+          <div className="mt-12 grid gap-6 md:grid-cols-3">
+            {guestFeedback.items.slice(0, 6).map((f) => (
+              <figure key={f.id} className="rounded-md border border-white/10 bg-eerie-1 p-7">
+                <p aria-label={`Rated ${f.rating} of 5`} className="tracking-[0.3em] text-gold">
+                  {'★'.repeat(f.rating)}{'☆'.repeat(5 - f.rating)}</p>
+                {f.title && <p className="font-display mt-3 text-xl">{f.title}</p>}
+                <blockquote className="mt-2 leading-relaxed text-quick-silver">“{f.body}”</blockquote>
+                <figcaption className="mt-4 text-sm font-semibold">{f.displayName}</figcaption>
+                {f.adminResponse && <p className="mt-3 border-t border-white/10 pt-3 text-sm text-quick-silver">
+                  <span className="text-gold">Moon Grill:</span> {f.adminResponse}</p>}
+              </figure>))}
           </div>
         </section>
       )}

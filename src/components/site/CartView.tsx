@@ -38,8 +38,11 @@ export default function CartView({ currency }: { currency: string }) {
                 className="w-20 rounded-sm border border-white/15 bg-smoky-2 px-3 py-2 outline-none focus:border-gold" />
             </label>
             <p className="w-28 text-right font-display text-lg">{formatPrice(l.unitEstimate * l.quantity, currency)}</p>
-            <button type="button" onClick={() => update(lines.filter((x) => x.key !== l.key))}
-              className="text-sm text-red-300 hover:underline">Remove</button>
+            <span className="flex flex-col gap-1">
+              <Link href={`/menu?q=${encodeURIComponent(l.name)}`} className="text-sm text-gold hover:underline">Edit / re-customize</Link>
+              <button type="button" onClick={() => update(lines.filter((x) => x.key !== l.key))}
+                className="text-left text-sm text-red-300 hover:underline">Remove</button>
+            </span>
           </li>
         ))}
       </ul>

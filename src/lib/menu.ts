@@ -62,10 +62,34 @@ export function servicePrice(item: Pick<MenuItemLike, 'price' | 'dineInPrice' | 
   return Number(override ?? item.price);
 }
 
-export type PromotionLike = { discountType: string; discountValue: unknown; startsAt?: Date | string | null; endsAt?: Date | string | null; isActive: boolean; menuItemId?: string | null };
-export function activePromotion<T extends PromotionLike>(promos: T[], itemId: string, now = new Date()): T | null {
-  return promos.find((p) => p.isActive && (!p.menuItemId || p.menuItemId === itemId)
-    && (!p.startsAt || new Date(p.startsAt) <= now) && (!p.endsAt || new Date(p.endsAt) >= now)) ?? null;
+export type PromotionLike = { discountType: string; discountValue: unknown; startsAt?: Date | string | null; endsAt?: Date | string | null; isActive: boolean; menuItemId?: string | null; categoryId?: string | null; branchId?: string | null; code?: string | null; serviceTypes?: string[]; weekdays?: number[]; timeFrom?: string | null; timeTo?: string | null };
+/** Best automatic (no-code, non-BOGO) promotion for display pricing; BOGO and
+ *  coupons are cart-level and applied by the server quote (§22). */
+export function activePromotion<T extends PromotionLike>(promos: T[], itemId: string, now = new Date(),
+  opts: { categoryId?: string | null; branchId?: string | null; service?: string } = {}): T | null {
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const inWindow = (p: T) => {
+    const days = p.weekdays ?? [];
+    const from = p.timeFrom ? toMin(p.timeFrom) : null;
+    const to = p.timeTo ? toMin(p.timeTo) : null;
+    if (from != null && to != null && from > to) {
+      if (mins >= from) return !days.length || days.includes(now.getDay());
+      if (mins < to) return !days.length || days.includes((now.getDay() + 6) % 7);
+      return false;
+    }
+    if (days.length && !days.includes(now.getDay())) return false;
+    if (from != null && mins < from) return false;
+    if (to != null && mins >= to) return false;
+    return true;
+  };
+  return promos.filter((p) => p.isActive && !p.code && p.discountType !== 'BOGO'
+    && (!p.menuItemId || p.menuItemId === itemId)
+    && (!p.categoryId || p.categoryId === opts.categoryId)
+    && (!p.branchId || !opts.branchId || p.branchId === opts.branchId)
+    && (!p.serviceTypes?.length || !opts.service || p.serviceTypes.includes(opts.service))
+    && (!p.startsAt || new Date(p.startsAt) <= now) && (!p.endsAt || new Date(p.endsAt) >= now)
+    && inWindow(p))
+    .sort((a, b) => discountedPrice(1000, a) - discountedPrice(1000, b))[0] ?? null;
 }
 export function discountedPrice(price: number, promo: PromotionLike | null): number {
   if (!promo) return price;

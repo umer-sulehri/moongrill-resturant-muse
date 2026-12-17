@@ -25,10 +25,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 });
   }
   attempts.delete(key);
-  await createSession(user.id, { userAgent: req.headers.get('user-agent') ?? undefined, ipAddress: req.headers.get('x-forwarded-for') ?? undefined });
+  const token = await createSession(user.id, { userAgent: req.headers.get('user-agent') ?? undefined, ipAddress: req.headers.get('x-forwarded-for') ?? undefined });
   await prisma.$transaction([
     prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } }),
     prisma.auditLog.create({ data: { actorId: user.id, action: 'auth.login', entityType: 'user', entityId: user.id } }),
   ]);
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, token });
 }

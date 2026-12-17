@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "Moon Grill",
+    "slug": "moon-grill",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "moongrill",
+    "userInterfaceStyle": "dark",
+    "splash": { "image": "./assets/logo.png", "resizeMode": "contain", "backgroundColor": "#0d0b09" },
+    "ios": { "supportsTablet": true, "bundleIdentifier": "com.moongrill.app" },
+    "android": { "package": "com.moongrill.app", "adaptiveIcon": { "foregroundImage": "./assets/icon.png", "backgroundColor": "#0d0b09" } },
+    "plugins": ["expo-secure-store", "expo-image-picker"]
+  }
+}

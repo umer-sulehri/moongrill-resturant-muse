@@ -8,3 +8,9 @@ out/
 public/uploads/*
 !public/uploads/.gitkeep
 tsconfig.tsbuildinfo
+uploads-private/
+
+mobile/node_modules/
+mobile/.expo/
+mobile/dist/
+mobile/.env

@@ -2,8 +2,8 @@
 
 Production-minded RMS per `project.md`: customer website (Grilli theme), admin dashboard,
 POS, kitchen, inventory, HR, finance — one PostgreSQL database, shared business logic.
-**Current status: Phase 7 (inventory, recipes & purchasing) complete** on `dev/phase-2-website-cms` (not merged to main).
-See `docs/phase-5-handoff.md` (earlier: `docs/phase-4-handoff.md`, `docs/phase-3-verification.md`, `docs/phase-2-handoff.md`, `docs/phase-1-plan.md`).
+**Current status: Phase 10 (customer management & loyalty) complete** on `dev/phase-2-website-cms` (not merged to main).
+Handoffs: `docs/phase-10-handoff.md` and earlier `docs/phase-*-handoff.md` / `docs/branch-ordering-handoff.md`.
 
 ## Stack
 Next.js (App Router) + TypeScript strict + Tailwind CSS · Prisma ORM · PostgreSQL ·
@@ -25,6 +25,7 @@ npm run dev                 # http://localhost:3000
 ### Development login (local only — change before any deployment)
 - Email: `admin@moongrill.local` (or `SEED_ADMIN_EMAIL`)
 - Password: value of `SEED_ADMIN_PASSWORD` in `.env.local` (default in `.env.example`: `ChangeMe123!`)
+- Demo customer account: `demo@moongrill.local` / `DemoCustomer123!` (local seed only)
 
 ## Scripts
 `dev` · `build` · `start` · `lint` · `typecheck` · `test` ·
@@ -61,5 +62,38 @@ no production credentials are required to run the app.
 
 ## Phases
 1 Foundation ✅ · 2 Public website + CMS + menu ✅ · 3 Menu (advanced) ✅ · 4 Tables & reservations ✅ ·
-5 Ordering & POS ✅ · 6 Kitchen (KDS) ✅ · 7 Inventory & purchasing ✅ · 8 Employees & HR ·
-9 Finance & reports · 10 Customers & loyalty · 11 Mobile (Expo) · 12 QA & production.
+5 Ordering & POS ✅ · 6 Kitchen (KDS) ✅ · 7 Inventory & purchasing ✅ · 8 Employees & HR ✅ ·
+9 Finance & reports ✅ · 10 Customers & loyalty ✅ · 11 Mobile (Expo) · 12 QA & production.
+
+## Branch ordering (Customer Website Ordering Flow)
+
+Two seeded demo branches — **Moon Grill — Zafarwal** and **Moon Grill Family Restaurant —
+Jassar/Narowal** — with branch-specific menu, prices, hours, delivery zones and payment
+methods (COD / cash at restaurant / bank transfer / QR with receipt upload + staff
+verification). Manage everything in Admin → Branches and Admin → Menu → Branch menu;
+demo addresses/phones/prices/bank details **must be replaced with real ones before use**.
+Payment receipts are stored privately in `uploads-private/` (gitignored) and served only
+to authorized staff. Plan: `docs/branch-ordering-plan.md`, handoff:
+`docs/branch-ordering-handoff.md`.
+
+## Phase 10 — Customers, loyalty, feedback, promotions, notifications
+- **Customer accounts** (`/account`): register/login/logout, password reset (local console
+  provider token — no real email locally), profile/contact, saved addresses, order +
+  reservation history, reorder, favourite dishes, notification preferences, data
+  export + account deletion. Guest profiles are claimed on registration by email/phone.
+- **Admin customers** (`/admin/customers`): branch-aware profiles with orders, reservations,
+  preferences, status, and restricted staff notes (`customers.notes` permission).
+- **Loyalty** (`/admin/loyalty`): earn on completed orders, redeem at checkout (balance /
+  minimum / max-% caps), expiry (FIFO lots), tiers with earn multipliers, audited manual
+  adjustments, points→personal-coupon conversion. Ledger-first (`loyalty_entries`).
+- **Feedback** (`/admin/feedback`): rating + review with optional order link, moderation,
+  publish only with customer consent (first name only), admin responses; published
+  reviews appear on the homepage.
+- **Promotions** (`/admin/promotions`): percentage / fixed / coupon / BOGO, category & item
+  scope, min/max, usage + per-customer limits, dates, weekday/time, service + branch
+  restrictions, homepage banners, newsletter subscribers + campaigns (console provider).
+  Server validates and calculates all discounts in the order quote.
+- **Notifications** (`/admin/notifications`): templates + enable/disable per event/channel,
+  delivery log, bounded retries with backoff, idempotency keys (retried events never
+  duplicate). Local provider is **console**: messages are logged, never really sent.
+- Handoff: `docs/phase-10-handoff.md`.

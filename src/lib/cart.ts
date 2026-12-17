@@ -22,3 +22,7 @@ export function addToCart(line: Omit<CartLine, 'key'>) {
   saveCart(lines);
 }
 export const cartCount = () => loadCart().reduce((s, l) => s + l.quantity, 0);
+const BRANCH_KEY = 'mg_cart_branch';
+export const cartBranchId = () => { try { return localStorage.getItem(BRANCH_KEY); } catch { return null; } };
+export function setCartBranch(id: string) { try { localStorage.setItem(BRANCH_KEY, id); } catch { /* ignore */ } }
+export function clearCart() { saveCart([]); }

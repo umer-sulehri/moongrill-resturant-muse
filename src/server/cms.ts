@@ -25,7 +25,7 @@ export const DEFAULT_SETTINGS = {
 };
 
 /** Public site data: everything the Grilli pages render, straight from the CMS tables. */
-export async function getSiteData() {
+export async function getSiteData(branchId?: string | null) {
   const restaurant = await getRestaurant();
   if (!restaurant) return null;
   const rid = restaurant.id;
@@ -48,12 +48,33 @@ export async function getSiteData() {
         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], take: 8,
         include: { category: true, variants: { orderBy: { sortOrder: 'asc' } }, addOnGroups: { include: { addOns: true }, orderBy: { sortOrder: 'asc' } } },
       }),
-      prisma.promotion.findMany({ where: { restaurantId: rid, isActive: true }, orderBy: { createdAt: 'desc' } }),
+      prisma.promotion.findMany({ where: { restaurantId: rid, isActive: true, customerId: null }, orderBy: { createdAt: 'desc' } }),
     ]);
+  let featured = featuredItems.map((i) => mergeAddOnGroups(i));
+  let branch = null;
+  if (branchId) {
+    branch = await prisma.branch.findFirst({ where: { id: branchId, restaurantId: rid, isActive: true } });
+    if (branch) {
+      const rows = await prisma.branchMenuItem.findMany({ where: { branchId: branch.id } });
+      const map = new Map(rows.map((r) => [r.menuItemId, r]));
+      const branchFeatured = await prisma.menuItem.findMany({
+        where: { restaurantId: rid, isActive: true, archivedAt: null,
+          branchMenuItems: { some: { branchId: branch.id, isEnabled: true, isPublished: true, isFeatured: true } } },
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], take: 8,
+        include: { category: true, variants: { orderBy: { sortOrder: 'asc' } },
+          addOnGroups: { include: { addOns: true }, orderBy: { sortOrder: 'asc' } },
+          addOnGroupAssignments: { include: { group: { include: { addOns: true } } } } },
+      });
+      const pool = branchFeatured.length ? branchFeatured : featuredItems;
+      featured = pool.filter((i) => { const r = map.get(i.id); return r?.isEnabled && r.isPublished; })
+        .map((i) => { const r = map.get(i.id)!; const m = mergeAddOnGroups(i);
+          return { ...m, price: r.priceOverride ?? m.price, isFeatured: true }; });
+    }
+  }
   return {
-    restaurant,
+    restaurant, branch,
     settings: { ...DEFAULT_SETTINGS, ...(settings ?? {}) },
-    hours, heroSlides, sections, testimonials, gallery, events, categories, featuredItems, promotions,
+    hours, heroSlides, sections, testimonials, gallery, events, categories, featuredItems: featured, promotions,
   };
 }
 export type SiteData = NonNullable<Awaited<ReturnType<typeof getSiteData>>>;
@@ -61,9 +82,9 @@ export type SiteData = NonNullable<Awaited<ReturnType<typeof getSiteData>>>;
 /** Public menu: search, category/subcategory, dietary, price, availability, service filters (§6.3).
  *  Cost price is never selected for public payloads. */
 export type MenuFilters = { search?: string; categorySlug?: string; dietary?: string;
-  maxPrice?: number; availableOnly?: boolean; service?: import('@/lib/menu').ServiceType };
+  maxPrice?: number; availableOnly?: boolean; service?: import('@/lib/menu').ServiceType; branchId?: string | null };
 const PUBLIC_ITEM = {
-  id: true, name: true, slug: true, sku: true, description: true, imagePath: true,
+  id: true, categoryId: true, name: true, slug: true, sku: true, description: true, imagePath: true,
   price: true, compareAtPrice: true, dineInPrice: true, pickupPrice: true, deliveryPrice: true,
   ingredients: true, allergens: true, dietary: true, prepTimeMinutes: true,
   isFeatured: true, isPopular: true, isNew: true, isAvailable: true, isActive: true, archivedAt: true,
@@ -73,17 +94,41 @@ const PUBLIC_ITEM = {
   images: { orderBy: { sortOrder: 'asc' as const } },
   variants: { where: { isAvailable: true }, orderBy: { sortOrder: 'asc' as const } },
   addOnGroups: { orderBy: { sortOrder: 'asc' as const }, include: { addOns: { where: { isAvailable: true }, orderBy: { sortOrder: 'asc' as const } } } },
+  addOnGroupAssignments: { orderBy: { sortOrder: 'asc' as const }, include: { group: { include: { addOns: { where: { isAvailable: true }, orderBy: { sortOrder: 'asc' as const } } } } } },
 } as const;
+/** Merge product groups + assigned reusable groups into one list. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function mergeAddOnGroups(item: any) {
+  const assigned = (item.addOnGroupAssignments ?? []).map((a: { group: unknown }) => a.group);
+  const seen = new Set<string>(); const groups = [];
+  for (const g of [...(item.addOnGroups ?? []), ...assigned]) {
+    if (seen.has(g.id)) continue; seen.add(g.id); groups.push(g);
+  }
+  return { ...item, addOnGroups: groups };
+}
 
 export async function getMenu(opts: MenuFilters = {}) {
   const { itemAvailability, servicePrice } = await import('@/lib/menu');
   const restaurant = await getRestaurant();
   if (!restaurant) return { categories: [], items: [], promotions: [] };
   const search = opts.search?.trim();
-  const categories = await prisma.menuCategory.findMany({
+  const branch = opts.branchId ? await prisma.branch.findFirst({
+    where: { id: opts.branchId, restaurantId: restaurant.id, isActive: true } }) : null;
+  const [branchCats, branchItems] = branch ? await Promise.all([
+    prisma.branchMenuCategory.findMany({ where: { branchId: branch.id } }),
+    prisma.branchMenuItem.findMany({ where: { branchId: branch.id } }),
+  ]) : [[], []];
+  const branchCatMap = new Map(branchCats.map((c) => [c.categoryId, c]));
+  const branchItemMap = new Map(branchItems.map((i) => [i.menuItemId, i]));
+  let categories = await prisma.menuCategory.findMany({
     where: { restaurantId: restaurant.id, isActive: true, showOnWebsite: true, archivedAt: null },
     orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
   });
+  if (branch) categories = categories
+    .filter((c) => branchCatMap.get(c.id)?.isEnabled !== false && branchCatMap.has(c.id))
+    .map((c) => ({ ...c, sortOrder: branchCatMap.get(c.id)?.sortOrder ?? c.sortOrder,
+      isFeatured: branchCatMap.get(c.id)?.isFeatured ?? false }))
+    .sort((a, b) => a.sortOrder - b.sortOrder);
   let categoryIds: string[] | undefined;
   if (opts.categorySlug) {
     const cat = categories.find((c) => c.slug === opts.categorySlug);
@@ -105,17 +150,29 @@ export async function getMenu(opts: MenuFilters = {}) {
       orderBy: [{ category: { sortOrder: 'asc' } }, { sortOrder: 'asc' }, { name: 'asc' }],
       select: PUBLIC_ITEM,
     }),
-    prisma.promotion.findMany({ where: { restaurantId: restaurant.id, isActive: true }, orderBy: { createdAt: 'desc' } }),
+    prisma.promotion.findMany({ where: { restaurantId: restaurant.id, isActive: true, customerId: null }, orderBy: { createdAt: 'desc' } }),
   ]);
   const now = new Date();
-  let items = rawItems.map((item) => ({ ...item, availability: itemAvailability(item, now, opts.service) }));
+  let items = rawItems.map((raw) => {
+    const item = mergeAddOnGroups(raw);
+    const bi = branch ? branchItemMap.get(item.id) : undefined;
+    const priced = bi ? { ...item,
+      price: bi.priceOverride ?? item.price,
+      compareAtPrice: bi.compareAtPriceOverride ?? item.compareAtPrice,
+      isFeatured: bi.isFeatured || item.isFeatured,
+      isAvailable: item.isAvailable && bi.isAvailable,
+      sortOrder: bi.sortOrder ?? item.sortOrder } : item;
+    return { ...priced, branchItem: bi ?? null, availability: itemAvailability(priced, now, opts.service) };
+  });
+  if (branch) items = items.filter((i) => i.branchItem?.isEnabled && i.branchItem?.isPublished
+    && categories.some((c) => c.id === i.categoryId));
   if (opts.maxPrice != null) items = items.filter((i) => servicePrice(i, opts.service) <= opts.maxPrice!);
   if (opts.availableOnly) items = items.filter((i) => i.availability.available);
   if (opts.service) items = items.filter((i) => i.availability.services.includes(opts.service!));
-  return { categories, items, promotions };
+  return { categories, items, promotions, branch };
 }
 
-export async function getMenuItem(slug: string) {
+export async function getMenuItem(slug: string, branchId?: string | null) {
   const { itemAvailability } = await import('@/lib/menu');
   const restaurant = await getRestaurant();
   if (!restaurant) return null;
@@ -125,8 +182,21 @@ export async function getMenuItem(slug: string) {
     select: PUBLIC_ITEM,
   });
   if (!item) return null;
-  const promotions = await prisma.promotion.findMany({ where: { restaurantId: restaurant.id, isActive: true } });
-  return { item: { ...item, availability: itemAvailability(item) }, promotions, currency: restaurant.currency };
+  const promotions = await prisma.promotion.findMany({ where: { restaurantId: restaurant.id, isActive: true, customerId: null } });
+  let merged = mergeAddOnGroups(item);
+  let branch = null;
+  if (branchId) {
+    branch = await prisma.branch.findFirst({ where: { id: branchId, restaurantId: restaurant.id, isActive: true } });
+    if (branch) {
+      const bi = await prisma.branchMenuItem.findUnique({
+        where: { branchId_menuItemId: { branchId: branch.id, menuItemId: item.id } } });
+      if (!bi?.isEnabled || !bi.isPublished) return null;
+      merged = { ...merged, price: bi.priceOverride ?? merged.price,
+        compareAtPrice: bi.compareAtPriceOverride ?? merged.compareAtPrice,
+        isAvailable: merged.isAvailable && bi.isAvailable, isFeatured: bi.isFeatured || merged.isFeatured };
+    }
+  }
+  return { item: { ...merged, availability: itemAvailability(merged) }, promotions, currency: restaurant.currency, branch };
 }
 
 /** CMS write used by the admin settings form; validated, then reflected by getSiteData(). */
