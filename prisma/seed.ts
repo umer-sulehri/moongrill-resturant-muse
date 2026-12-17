@@ -5,6 +5,7 @@ import { PERMISSIONS, SYSTEM_ROLES } from '../src/lib/permissions/permissions';
 import { seedPhase2 } from './seed-phase2';
 import { seedPhase4 } from './seed-phase4';
 import { seedPhase5 } from './seed-phase5';
+import { seedPhase6 } from './seed-phase6';
 
 const prisma = new PrismaClient();
 
@@ -52,6 +53,7 @@ async function main() {
   await seedPhase2(prisma, restaurant.id);
   await seedPhase4(prisma, restaurant.id);
   await seedPhase5(prisma, restaurant.id);
+  await seedPhase6(prisma, restaurant.id);
   console.log(`Seed complete. Dev admin: ${email} (password from SEED_ADMIN_PASSWORD).`);
 }
 main().finally(() => prisma.$disconnect());

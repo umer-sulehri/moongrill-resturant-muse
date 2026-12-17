@@ -46,7 +46,7 @@ export const menuItemSchema = z.object({
   allergens: z.array(z.string().trim().max(60)).default([]),
   dietary: z.array(z.string().trim().max(60)).default([]),
   prepTimeMinutes: z.coerce.number().int().min(0).max(600).optional().nullable(),
-  kitchenStation: optStr, taxClass: optStr,
+  kitchenStation: optStr, kitchenStationId: optStr, taxClass: optStr,
   isFeatured: z.boolean().default(false), isPopular: z.boolean().default(false),
   isNew: z.boolean().default(false), isAvailable: z.boolean().default(true),
   isActive: z.boolean().default(true),

@@ -11,7 +11,7 @@ const NAV: { label: string; href?: string; permission: string }[] = [
   { label: 'Menu', href: '/admin/menu', permission: 'menu.view' },
   { label: 'Orders', href: '/admin/orders', permission: 'orders.view' },
   { label: 'POS', href: '/admin/pos', permission: 'pos.view' },
-  { label: 'Kitchen', permission: 'kitchen.view' },
+  { label: 'Kitchen', href: '/admin/kitchen', permission: 'kitchen.view' },
   { label: 'Tables', href: '/admin/tables', permission: 'tables.view' },
   { label: 'Reservations', href: '/admin/reservations', permission: 'reservations.view' },
   { label: 'Inventory', permission: 'inventory.view' },

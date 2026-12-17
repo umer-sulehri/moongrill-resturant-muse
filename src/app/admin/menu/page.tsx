@@ -39,7 +39,7 @@ async function loadItems(rid: string) {
   });
 }
 
-function ItemForm({ item, categories, currency }: { item?: ItemRow; categories: { id: string; name: string }[]; currency: string }) {
+function ItemForm({ item, categories, stations, currency }: { item?: ItemRow; categories: { id: string; name: string }[]; stations: { id: string; name: string }[]; currency: string }) {
   const v = (k: keyof ItemRow) => (item ? (item[k] as unknown) : undefined);
   const fields: FieldDef[] = [
     { name: 'name', label: 'Dish name', required: true },
@@ -52,7 +52,7 @@ function ItemForm({ item, categories, currency }: { item?: ItemRow; categories: 
     { name: 'allergens', label: 'Allergens (comma-separated)', hint: 'e.g. dairy, gluten, nuts' },
     { name: 'dietary', label: 'Dietary labels (comma-separated)', hint: 'e.g. vegetarian, vegan, spicy' },
     { name: 'prepTimeMinutes', label: 'Prep time (minutes)', type: 'number' },
-    { name: 'kitchenStation', label: 'Kitchen station' },
+    { name: 'kitchenStationId', label: 'Kitchen station', type: 'select', options: [{ value: '', label: '— Unassigned —' }, ...stations.map((st) => ({ value: st.id, label: st.name }))] },
     { name: 'taxClass', label: 'Tax class' },
     { name: 'sortOrder', label: 'Display order', type: 'number' },
     { name: 'isAvailable', label: 'Available (not sold out)', type: 'checkbox' },
@@ -135,10 +135,11 @@ export default async function AdminMenuPage({ searchParams }: { searchParams: Pr
       <p className="mt-3 text-neutral-600">Your role does not include the <code>menu.view</code> permission.</p></div>;
   }
   const canManage = hasPermission(user, 'menu.manage');
-  const [restaurant, categories, items, promotions] = await Promise.all([
+  const [restaurant, categories, items, stations, promotions] = await Promise.all([
     prisma.restaurant.findUnique({ where: { id: user.restaurantId } }),
     prisma.menuCategory.findMany({ where: { restaurantId: user.restaurantId }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }),
     loadItems(user.restaurantId),
+    prisma.kitchenStation.findMany({ where: { restaurantId: user.restaurantId, isActive: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }),
     prisma.promotion.findMany({ where: { restaurantId: user.restaurantId }, orderBy: { createdAt: 'desc' } }),
   ]);
   const currency = restaurant?.currency ?? 'PKR';
@@ -183,7 +184,7 @@ export default async function AdminMenuPage({ searchParams }: { searchParams: Pr
                     {item.isFeatured ? ' · featured' : ''}{!item.isAvailable ? ' · sold out' : ''}{!item.isActive ? ' · hidden' : ''}{item.archivedAt ? ' · archived' : ''}
                   </span>
                 </summary>
-                <div className="mt-4"><ItemForm item={item} categories={categories} currency={currency} /></div>
+                <div className="mt-4"><ItemForm item={item} categories={categories} stations={stations} currency={currency} /></div>
                 <form action={archiveMenuRecord.bind(null, 'item')} className="mt-3 inline-block mr-2">
                   <input type="hidden" name="id" value={item.id} />
                   {item.archivedAt && <input type="hidden" name="restore" value="true" />}
@@ -199,7 +200,7 @@ export default async function AdminMenuPage({ searchParams }: { searchParams: Pr
           {categories.length > 0 ? (
             <details className="mt-5 rounded-lg border border-dashed border-neutral-300 p-4">
               <summary className="cursor-pointer font-medium text-neutral-700">+ Add new dish</summary>
-              <div className="mt-4"><ItemForm categories={categories} currency={currency} /></div>
+              <div className="mt-4"><ItemForm categories={categories} stations={stations} currency={currency} /></div>
             </details>
           ) : <p className="mt-4 text-sm text-neutral-500">Add a category above before creating dishes.</p>}
         </section>

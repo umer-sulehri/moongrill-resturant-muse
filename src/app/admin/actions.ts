@@ -142,7 +142,7 @@ export async function saveMenuItem(fd: FormData) {
       ingredients: String(fd.get('ingredients') ?? ''),
       allergens: csv('allergens'), dietary: csv('dietary'),
       prepTimeMinutes: str(fd, 'prepTimeMinutes') ? num(fd, 'prepTimeMinutes') : null,
-      kitchenStation: String(fd.get('kitchenStation') ?? ''), taxClass: String(fd.get('taxClass') ?? ''),
+      kitchenStation: '', kitchenStationId: String(fd.get('kitchenStationId') ?? ''), taxClass: String(fd.get('taxClass') ?? ''),
       isFeatured: bool(fd, 'isFeatured'), isPopular: bool(fd, 'isPopular'), isNew: bool(fd, 'isNew'),
       isAvailable: bool(fd, 'isAvailable'), isActive: bool(fd, 'isActive'),
       sortOrder: num(fd, 'sortOrder'),
@@ -161,12 +161,16 @@ export async function saveMenuItem(fd: FormData) {
     const msg = e instanceof ZodError ? e.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') : 'Invalid menu item.';
     redirect(`/admin/menu?error=${encodeURIComponent(msg)}`);
   }
+  const station = parsed!.kitchenStationId
+    ? await prisma.kitchenStation.findFirst({ where: { id: parsed!.kitchenStationId, restaurantId: user.restaurantId } })
+    : null;
+  if (parsed!.kitchenStationId && !station) redirect(`/admin/menu?error=${encodeURIComponent('Selected kitchen station does not exist.')}`);
   const slug = await uniqueSlug('menuItem', user.restaurantId, parsed!.name, id ?? undefined);
   const { images: imageRows, ...itemFields } = parsed!;
   const data = {
     ...itemFields, slug,
     sku: parsed!.sku ?? null, description: parsed!.description ?? null, imagePath: parsed!.imagePath ?? null,
-    ingredients: parsed!.ingredients ?? null, kitchenStation: parsed!.kitchenStation ?? null, taxClass: parsed!.taxClass ?? null,
+    ingredients: parsed!.ingredients ?? null, kitchenStation: station?.name ?? null, kitchenStationId: station?.id ?? null, taxClass: parsed!.taxClass ?? null,
   };
   const yes = (v?: string) => v == null || v === '' || /^(y|yes|true|1)$/i.test(v);
   const variants = parseLines(String(fd.get('variants') ?? '')).map((p, i) => ({

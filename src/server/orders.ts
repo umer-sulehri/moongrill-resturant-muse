@@ -88,6 +88,7 @@ async function buildLines(restaurantId: string, input: CheckoutInput, now: Date)
     const unitPrice = promo && !promo.code ? discountedPrice(listUnit, promo) : listUnit;
     return { menuItemId: item.id, nameSnapshot: item.name, skuSnapshot: item.sku,
       categorySnapshot: item.category.name, kitchenStationSnapshot: item.kitchenStation,
+      kitchenStationId: item.kitchenStationId, prepTimeSnapshot: item.prepTimeMinutes,
       unitPrice, listUnitPrice: listUnit, quantity: line.quantity,
       lineTotal: round2(unitPrice * line.quantity), notes: line.notes ?? null, options };
   });
