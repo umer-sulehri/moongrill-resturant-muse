@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ZodError } from 'zod';
 import { createContactMessage } from '@/server/cms';
+import { guardPublicPost } from '@/lib/rate-limit';
 
 export async function POST(req: NextRequest) {
+  const limited = guardPublicPost(req, 'contact', 10); if (limited) return limited;
   try {
     const body = await req.json().catch(() => null);
     await createContactMessage(body);

@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'crypto';
+import { sniffFileType } from '@/lib/uploads';
 import { mkdir, writeFile } from 'fs/promises';
 import path from 'path';
 import { z } from 'zod';
@@ -146,9 +147,11 @@ export async function storeReceipt(input: { branchId?: string | null; method: st
   customerPhone?: string | null }) {
   const err = validateReceiptFile(input.mimeType, input.bytes.length);
   if (err) throw new Error(err);
+  const sniffed = sniffFileType(input.bytes);
+  if (!sniffed) throw new Error('Receipt file content does not match an allowed image/PDF type.');
   if (!['BANK_TRANSFER', 'QR'].includes(input.method)) throw new Error('Receipts are for bank transfer / QR payments.');
   const token = randomBytes(24).toString('base64url');
-  const ext = input.mimeType === 'application/pdf' ? 'pdf' : input.mimeType.split('/')[1];
+  const ext = sniffed; // extension from content, never from client MIME
   const stored = `${Date.now().toString(36)}-${randomBytes(8).toString('hex')}.${ext}`;
   await mkdir(RECEIPT_DIR(), { recursive: true });
   await writeFile(path.join(RECEIPT_DIR(), stored), input.bytes);
