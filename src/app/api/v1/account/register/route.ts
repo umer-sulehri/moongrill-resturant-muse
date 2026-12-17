@@ -7,6 +7,6 @@ export async function POST(req: Request) {
       { userAgent: req.headers.get('user-agent') ?? undefined,
         ipAddress: req.headers.get('x-forwarded-for') ?? undefined });
     await setCustomerCookie(token);
-    return NextResponse.json({ ok: true, customer: publicCustomer(customer) });
+    return NextResponse.json({ ok: true, customer: publicCustomer(customer), token });
   } catch (e) { return err(e, 'Could not create your account.'); }
 }

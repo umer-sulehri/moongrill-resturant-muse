@@ -6,8 +6,8 @@ export const err = (e: unknown, fallback: string) =>
   NextResponse.json({ error: e instanceof ZodError
     ? e.issues[0]?.message ?? 'Please check the form.'
     : e instanceof Error ? e.message : fallback }, { status: 400 });
-export async function requireCustomer() {
-  const customer = await getCurrentCustomer();
+export async function requireCustomer(req?: Request) {
+  const customer = await getCurrentCustomer(req);
   if (!customer) return { customer: null, response: NextResponse.json(
     { error: 'Please sign in to your account.' }, { status: 401 }) };
   return { customer, response: null };

@@ -1,0 +1,53 @@
+openapi: 3.0.3
+info: { title: Moon Grill RMS API, version: 1.0.0 }
+servers: [{ url: http://localhost:3000 }]
+security: [{ bearerAuth: [] }]
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  responses:
+    Error: { description: Error, content: { application/json: { schema:
+      { type: object, properties: { error: { type: string } } } } } }
+paths:
+  /api/v1/mobile/branches:
+    get: { summary: Branches + payment config, security: [], responses: { '200': { description: OK } } }
+  /api/v1/mobile/menu:
+    get: { summary: Branch menu or dish by slug, security: [], parameters:
+      [{ name: branchId, in: query, schema: { type: string } },
+       { name: q, in: query, schema: { type: string } },
+       { name: category, in: query, schema: { type: string } },
+       { name: slug, in: query, schema: { type: string } }],
+      responses: { '200': { description: OK }, '404': { $ref: '#/components/responses/Error' } } }
+  /api/v1/orders/quote:
+    post: { summary: Server quote, responses: { '200': { description: Totals } } }
+  /api/v1/orders:
+    post: { summary: Place order, responses: { '200': { description: Order reference } } }
+  /api/v1/orders/{number}:
+    get: { summary: Track order, security: [], parameters:
+      [{ name: number, in: path, required: true, schema: { type: string } },
+       { name: phone, in: query, required: true, schema: { type: string } }],
+      responses: { '200': { description: Order } } }
+  /api/v1/account/login:
+    post: { summary: Customer login returns Bearer token, security: [],
+      responses: { '200': { description: Customer + token } } }
+  /api/v1/mobile/account/history:
+    get: { summary: Customer orders/reservations/favourites,
+      responses: { '200': { description: OK }, '401': { $ref: '#/components/responses/Error' } } }
+  /api/v1/auth/login:
+    post: { summary: Staff login returns Bearer token, security: [],
+      responses: { '200': { description: Token } } }
+  /api/v1/mobile/staff/orders:
+    get: { summary: Staff order board (orders.view, branch scoped), responses: { '200': { description: OK } } }
+    patch: { summary: Order status transition (orders.update), responses: { '200': { description: OK } } }
+    post: { summary: POS-lite order create (orders.create), responses: { '200': { description: OK } } }
+  /api/v1/mobile/staff/kitchen:
+    get: { summary: KDS tickets (kitchen.view), responses: { '200': { description: OK } } }
+    patch: { summary: Ticket transition (kitchen.manage), responses: { '200': { description: OK } } }
+  /api/v1/mobile/staff/tables:
+    get: { summary: Tables (tables.view), responses: { '200': { description: OK } } }
+  /api/v1/mobile/staff/reservations:
+    get: { summary: Reservations (reservations.view), responses: { '200': { description: OK } } }
+    patch: { summary: Reservation transition (reservations.manage), responses: { '200': { description: OK } } }
+  /api/v1/mobile/staff/attendance:
+    get: { summary: Own attendance today, responses: { '200': { description: OK } } }
+    post: { summary: Check in/out, responses: { '200': { description: OK } } }

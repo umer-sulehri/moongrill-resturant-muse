@@ -118,9 +118,12 @@ export async function customerFromToken(token: string | undefined | null) {
   if (!session || session.expiresAt < new Date() || session.customer.status !== 'ACTIVE') return null;
   return session.customer;
 }
-export async function getCurrentCustomer() {
-  const jar = await cookies();
-  return customerFromToken(jar.get(CUSTOMER_COOKIE)?.value);
+export async function getCurrentCustomer(req?: Request) {
+  const h = req?.headers.get('authorization');
+  const bearer = h?.toLowerCase().startsWith('bearer ') ? h.slice(7).trim() : null;
+  if (bearer) return customerFromToken(bearer);
+  try { const jar = await cookies(); return customerFromToken(jar.get(CUSTOMER_COOKIE)?.value); }
+  catch { return null; }
 }
 
 /** Request a reset. Always succeeds outwardly (no account enumeration).

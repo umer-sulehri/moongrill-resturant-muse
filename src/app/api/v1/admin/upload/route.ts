@@ -11,7 +11,7 @@ const MAX_BYTES = 5 * 1024 * 1024;
 
 /** Local image upload for CMS/menu (Phase 2). Validated type + size; stored in public/uploads. */
 export async function POST(req: NextRequest) {
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(req);
   if (!user) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
   if (!hasPermission(user, 'website.publish') && !hasPermission(user, 'menu.manage')) {
     return NextResponse.json({ error: 'You do not have permission to upload images.' }, { status: 403 });

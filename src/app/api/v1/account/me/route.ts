@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/prisma';
 import { getLoyaltySettings, loyaltySummary } from '@/server/loyalty';
 import { publicCustomer, requireCustomer } from '../_helpers';
-export async function GET() {
-  const { customer, response } = await requireCustomer();
+export async function GET(req: Request) {
+  const { customer, response } = await requireCustomer(req);
   if (!customer) return response;
   const [addresses, settings] = await Promise.all([
     prisma.customerAddress.findMany({ where: { customerId: customer.id },

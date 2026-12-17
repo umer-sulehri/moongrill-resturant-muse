@@ -6,7 +6,7 @@ import { getCurrentCustomer } from '@/server/customer-auth';
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const customer = await getCurrentCustomer();
+    const customer = await getCurrentCustomer(req);
     const order = await createOrder({ ...body, channel: 'WEBSITE' }, null,
       customer ? { customerId: customer.id } : null);
     return NextResponse.json({ number: order.number, status: order.status,

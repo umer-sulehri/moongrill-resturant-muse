@@ -6,7 +6,7 @@ import { prisma } from '@/lib/db/prisma';
 import { assertBranchAccess } from '@/server/branches';
 // Staff-only receipt file access; receipts are never in public/.
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const user = await getCurrentUser();
+  const user = await getCurrentUser(_req);
   if (!user) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
   if (!hasPermission(user, 'orders.view')) return NextResponse.json({ error: 'Missing permission: orders.view' }, { status: 403 });
   const { id } = await params;

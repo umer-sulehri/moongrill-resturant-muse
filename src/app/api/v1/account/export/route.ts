@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { exportCustomerData } from '@/server/customers';
 import { err, requireCustomer } from '../_helpers';
-export async function GET() {
-  const { customer, response } = await requireCustomer();
+export async function GET(req: Request) {
+  const { customer, response } = await requireCustomer(req);
   if (!customer) return response;
   try {
     const data = await exportCustomerData(customer.id);
