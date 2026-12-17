@@ -17,9 +17,12 @@ No production deploy has been performed — this is the runbook for Umer.
 
 ## Option B — Vercel + Neon PostgreSQL (chosen)
 
-Repo is pre-configured: `vercel.json` (build = `prisma generate && next build`),
-`postinstall` runs `prisma generate`, schema uses `DATABASE_URL` (pooled) +
-`DIRECT_URL` (direct, migrations).
+Repo is pre-configured: `vercel.json` build =
+`prisma generate && prisma migrate deploy && SEED_ON_DEPLOY=1 npm run db:seed && next build`,
+so every deploy migrates (via `DIRECT_URL`) and idempotently seeds (via
+`DATABASE_URL`) — a fresh Neon database gets the full site content instead of
+an empty placeholder, and reruns never duplicate content or reset the admin
+password. Schema uses `DATABASE_URL` (pooled) + `DIRECT_URL` (direct).
 
 1. **Neon** (neon.tech, sign in with GitHub): New Project `moongrill-rms`,
    region closest to Pakistan (e.g. Singapore). Copy two connection strings
@@ -34,20 +37,23 @@ Repo is pre-configured: `vercel.json` (build = `prisma generate && next build`),
    - `NEXT_PUBLIC_APP_URL` = `https://<project>.vercel.app` (set after first
      deploy assigns the URL, then redeploy)
    - `PAYMENT_MODE=manual`, `EMAIL_PROVIDER=console` until providers exist.
-4. **Deploy.** First deploy may succeed before migrations; the app needs the
-   schema, so run migrations next, then redeploy/verify.
-5. **Migrate** from a local checkout (never commit `.env.local`):
+   - `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` = your real Super Admin
+     credentials. **Set these before first deploy** — if unset, the seed
+     still creates content but the admin gets the well-known default
+     password (build log warns loudly); change it immediately after login.
+     The seed sets the password only on first creation, so redeploys never
+     reset a changed password.
+4. **Deploy.** The build runs `prisma migrate deploy` + idempotent seed
+   automatically (see above) — no manual migration step needed. Manual
+   equivalent from a local checkout if ever required:
    ```bash
    DATABASE_URL='<pooled>' DIRECT_URL='<direct>' npx prisma migrate deploy
+   DATABASE_URL='<pooled>' DIRECT_URL='<direct>' SEED_ON_DEPLOY=1 npm run db:seed
    ```
-6. **Create the real Super Admin** (do NOT run the demo seed in production):
-   ```bash
-   DATABASE_URL='<pooled>' DIRECT_URL='<direct>' \
-   ADMIN_EMAIL='you@example.com' ADMIN_PASSWORD='<strong 12+ chars>' \
-   npm run admin:create
-   ```
-   Then sign in at `https://<project>.vercel.app/login` and add real
-   branches, menu, prices, bank/QR details in Admin (see go-live checklist).
+5. **Sign in** at `https://<project>.vercel.app/login` with the seed admin,
+   change the password if it was the default, and replace all DEMO data
+   (branches, menu, prices, bank/QR) in Admin — see go-live checklist.
+   `npm run admin:create` remains available for an additional/real admin.
 7. **Verify:** `/api/health` → `{"status":"ok"}`, homepage loads, admin login works.
 8. **Custom domain (optional):** Vercel → Settings → Domains; update
    `NEXT_PUBLIC_APP_URL` and redeploy.

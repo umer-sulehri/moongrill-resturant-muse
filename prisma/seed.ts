@@ -1,4 +1,7 @@
-// Development seed — fictional demo data only. Safe to rerun (upserts). Never run in production.
+// Seed — fictional demo data only. Safe to rerun (upserts/guards; existing
+// content and admin password are never overwritten). Runs on Vercel deploy
+// (SEED_ON_DEPLOY=1 in vercel.json buildCommand) so a fresh Neon database
+// gets schema content instead of an empty site; replace DEMO data in Admin.
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { PERMISSIONS, SYSTEM_ROLES } from '../src/lib/permissions/permissions';
@@ -15,7 +18,11 @@ import { seedPhase10 } from './seed-phase10';
 const prisma = new PrismaClient();
 
 async function main() {
-  if (process.env.NODE_ENV === 'production') throw new Error('Refusing to seed in production.');
+  // Production seeding only via the explicit deploy flag (vercel.json), never
+  // by accident. migrate deploy uses DIRECT_URL; this seed uses DATABASE_URL.
+  if (process.env.NODE_ENV === 'production' && process.env.SEED_ON_DEPLOY !== '1') {
+    throw new Error('Refusing to seed in production without SEED_ON_DEPLOY=1.');
+  }
   const restaurant = await prisma.restaurant.upsert({
     where: { slug: 'moon-grill' },
     update: {},
@@ -46,11 +53,21 @@ async function main() {
   }
 
   const email = (process.env.SEED_ADMIN_EMAIL ?? 'admin@moongrill.local').toLowerCase();
-  const password = process.env.SEED_ADMIN_PASSWORD ?? 'ChangeMe123!';
-  const passwordHash = await bcrypt.hash(password, 12);
+  const envPassword = process.env.SEED_ADMIN_PASSWORD;
+  if (!envPassword) {
+    console.warn(
+      '⚠️  SEED_ADMIN_PASSWORD is not set — the seeded Super Admin uses the ' +
+        'well-known default password. Set SEED_ADMIN_PASSWORD in Vercel env ' +
+        'and/or change the admin password immediately after first login.',
+    );
+  }
+  const passwordHash = await bcrypt.hash(envPassword ?? 'ChangeMe123!', 12);
+  // Password is set only on first creation: redeploys must never reset a
+  // password the owner changed (or one set via SEED_ADMIN_PASSWORD later —
+  // rotate via the app / admin:create instead).
   const admin = await prisma.user.upsert({
     where: { restaurantId_email: { restaurantId: restaurant.id, email } },
-    update: { passwordHash, status: 'ACTIVE' },
+    update: { status: 'ACTIVE' },
     create: { restaurantId: restaurant.id, email, passwordHash, firstName: 'Super', lastName: 'Admin' },
   });
   const superAdmin = await prisma.role.findUniqueOrThrow({ where: { restaurantId_slug: { restaurantId: restaurant.id, slug: 'super-admin' } } });
