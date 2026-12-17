@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { storeReceipt } from '@/server/branches';
+import { guardPublicPost } from '@/lib/rate-limit';
 export async function POST(req: NextRequest) {
+  const limited = guardPublicPost(req, 'receipt', 20); if (limited) return limited;
   try {
     const fd = await req.formData();
     const file = fd.get('file');

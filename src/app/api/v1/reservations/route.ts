@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import { createReservation } from '@/server/reservations';
 import { getCurrentCustomer } from '@/server/customer-auth';
+import { guardPublicPost } from '@/lib/rate-limit';
 
 export async function POST(req: Request) {
+  const limited = guardPublicPost(req, 'reservations', 20); if (limited) return limited;
   try {
     const body = await req.json();
     const customer = await getCurrentCustomer(req);

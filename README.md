@@ -2,8 +2,8 @@
 
 Production-minded RMS per `project.md`: customer website (Grilli theme), admin dashboard,
 POS, kitchen, inventory, HR, finance — one PostgreSQL database, shared business logic.
-**Current status: Phase 10 (customer management & loyalty) complete** on `dev/phase-2-website-cms` (not merged to main).
-Handoffs: `docs/phase-10-handoff.md` and earlier `docs/phase-*-handoff.md` / `docs/branch-ordering-handoff.md`.
+**Current status: Phase 12 (QA & production readiness) complete** on `dev/phase-2-website-cms` (not merged to main, not deployed).
+Start with `docs/phase-12-qa.md`, `docs/go-live-checklist.md`, `docs/deployment.md`; per-phase handoffs in `docs/phase-*-handoff.md`.
 
 ## Stack
 Next.js (App Router) + TypeScript strict + Tailwind CSS · Prisma ORM · PostgreSQL ·
@@ -63,7 +63,7 @@ no production credentials are required to run the app.
 ## Phases
 1 Foundation ✅ · 2 Public website + CMS + menu ✅ · 3 Menu (advanced) ✅ · 4 Tables & reservations ✅ ·
 5 Ordering & POS ✅ · 6 Kitchen (KDS) ✅ · 7 Inventory & purchasing ✅ · 8 Employees & HR ✅ ·
-9 Finance & reports ✅ · 10 Customers & loyalty ✅ · 11 Mobile (Expo) · 12 QA & production.
+9 Finance & reports ✅ · 10 Customers & loyalty ✅ · 11 Mobile (Expo) ✅ · 12 QA & production readiness ✅.
 
 ## Branch ordering (Customer Website Ordering Flow)
 

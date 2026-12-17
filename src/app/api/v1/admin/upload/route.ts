@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'fs/promises';
 import path from 'path';
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser, hasPermission } from '@/lib/auth/session';
+import { sniffFileType } from '@/lib/uploads';
 
 const ALLOWED: Record<string, string> = {
   'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif',
@@ -19,14 +20,16 @@ export async function POST(req: NextRequest) {
   const form = await req.formData().catch(() => null);
   const file = form?.get('file');
   if (!(file instanceof File)) return NextResponse.json({ error: 'No file provided.' }, { status: 400 });
-  const ext = ALLOWED[file.type];
-  if (!ext) return NextResponse.json({ error: 'Only JPG, PNG, WebP or GIF images are allowed.' }, { status: 400 });
+  if (!ALLOWED[file.type]) return NextResponse.json({ error: 'Only JPG, PNG, WebP or GIF images are allowed.' }, { status: 400 });
   if (file.size === 0 || file.size > MAX_BYTES) {
     return NextResponse.json({ error: 'Image must be between 1 byte and 5 MB.' }, { status: 400 });
   }
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const sniffed = sniffFileType(bytes);
+  if (!sniffed || sniffed === 'pdf') return NextResponse.json({ error: 'File content is not a valid image.' }, { status: 400 });
   const dir = path.join(process.cwd(), 'public', 'uploads');
   await mkdir(dir, { recursive: true });
-  const name = `${randomUUID()}.${ext}`;
-  await writeFile(path.join(dir, name), Buffer.from(await file.arrayBuffer()));
+  const name = `${randomUUID()}.${sniffed}`;
+  await writeFile(path.join(dir, name), bytes);
   return NextResponse.json({ ok: true, path: `/uploads/${name}` });
 }

@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import { requestPasswordReset } from '@/server/customer-auth';
 import { err } from '../../_helpers';
+import { guardPublicPost } from '@/lib/rate-limit';
 export async function POST(req: Request) {
+  const limited = guardPublicPost(req, 'forgot-password', 5); if (limited) return limited;
   try {
     const { email } = await req.json();
     const result = await requestPasswordReset(String(email ?? ''));
