@@ -11,3 +11,11 @@
   --font-body: "DM Sans", sans-serif;
 }
 body { font-family: var(--font-body); }
+@theme inline {
+  --font-display: var(--font-forum), "Forum", serif;
+  --font-body: var(--font-dm-sans), "DM Sans", sans-serif;
+}
+:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}

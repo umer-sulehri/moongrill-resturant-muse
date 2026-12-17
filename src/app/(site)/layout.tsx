@@ -1,0 +1,35 @@
+import type { Metadata } from 'next';
+import { SiteFooter, SiteHeader } from '@/components/site/SiteChrome';
+import { getSiteData } from '@/server/cms';
+
+export const dynamic = 'force-dynamic';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const data = await getSiteData().catch(() => null);
+  const s = data?.settings;
+  return {
+    title: s?.seoTitle ?? 'Moon Grill — Amazing & Delicious Food',
+    description: s?.seoDescription ?? undefined,
+    icons: s?.faviconPath ? [{ rel: 'icon', url: s.faviconPath }] : undefined,
+    openGraph: {
+      title: s?.seoTitle ?? undefined, description: s?.seoDescription ?? undefined,
+      images: s?.ogImagePath ? [s.ogImagePath] : undefined,
+    },
+  };
+}
+
+export default async function SiteLayout({ children }: { children: React.ReactNode }) {
+  const data = await getSiteData();
+  if (!data) {
+    return <main className="flex min-h-screen items-center justify-center px-6 text-center">
+      <p>Moon Grill is being set up. Please run the database seed, then reload.</p>
+    </main>;
+  }
+  return (
+    <div className="flex min-h-screen flex-col" style={{ ['--color-gold' as string]: data.settings.primaryColor }}>
+      <SiteHeader data={data} />
+      <main className="flex-1">{children}</main>
+      <SiteFooter data={data} />
+    </div>
+  );
+}
