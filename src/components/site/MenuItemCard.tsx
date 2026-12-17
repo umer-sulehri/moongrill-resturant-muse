@@ -2,9 +2,10 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { formatPrice } from '@/lib/format';
 import { activePromotion, discountedPrice, itemAvailability, servicePrice, type PromotionLike, type ServiceType } from '@/lib/menu';
+import FavouriteButton from './FavouriteButton';
 
 export type MenuCardItem = {
-  id: string; name: string; slug?: string; description: string | null; imagePath: string | null;
+  id: string; categoryId?: string; name: string; slug?: string; description: string | null; imagePath: string | null;
   price: unknown; compareAtPrice: unknown; dineInPrice?: unknown; pickupPrice?: unknown; deliveryPrice?: unknown;
   ingredients?: string | null; isAvailable: boolean; isActive?: boolean; isFeatured: boolean;
   isPopular: boolean; isNew: boolean; dietary: string[]; allergens: string[];
@@ -33,7 +34,8 @@ export default function MenuItemCard({ item, currency, promotions = [], service 
       pickupEnabled: item.category.pickupEnabled ?? true, deliveryEnabled: item.category.deliveryEnabled ?? true },
   }, new Date(), service);
   const base = servicePrice(item, service);
-  const promo = activePromotion(promotions, item.id);
+  const promo = activePromotion(promotions, item.id, new Date(), { categoryId: item.categoryId,
+    service: service === 'dine-in' ? 'DINE_IN' : service === 'pickup' ? 'PICKUP' : service === 'delivery' ? 'DELIVERY' : undefined });
   const final = discountedPrice(base, promo);
   const href = item.slug ? `/menu/${item.slug}` : undefined;
   return (
@@ -98,7 +100,10 @@ export default function MenuItemCard({ item, currency, promotions = [], service 
             </ul>
           </div>
         ))}
-        {href && <Link href={href} className="mt-4 inline-block rounded-sm border border-gold px-4 py-2 text-xs font-semibold uppercase tracking-widest text-gold transition hover:bg-gold hover:text-black">View &amp; customise</Link>}
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          {href && <Link href={href} className="inline-block rounded-sm border border-gold px-4 py-2 text-xs font-semibold uppercase tracking-widest text-gold transition hover:bg-gold hover:text-black">View &amp; customise</Link>}
+          <FavouriteButton menuItemId={item.id} />
+        </div>
       </div>
     </article>
   );

@@ -55,6 +55,7 @@ model Restaurant {
   inventoryItems        InventoryItem[]
   stockMovements        StockMovement[]
   recipes               Recipe[]
+  favourites            CustomerFavourite[]
   stockCounts           StockCount[]
   wastageRecords        WastageRecord[]
   purchaseOrders        PurchaseOrder[]
@@ -69,6 +70,11 @@ model Restaurant {
   financeAccounts       FinanceAccount[]
   expenses              Expense[]
   financeTransactions   FinanceTransaction[]
+  loyaltySettings       LoyaltySettings?
+  loyaltyEntries        LoyaltyEntry[]
+  feedback              Feedback[]
+  notificationTemplates NotificationTemplate[]
+  newsletterCampaigns   NewsletterCampaign[]
 
   @@map("restaurants")
 }
@@ -119,6 +125,11 @@ model Branch {
   tables                  DiningTable[]
   reservations            Reservation[]
   orders                  Order[]
+  promotions              Promotion[]
+  feedback                Feedback[]
+  notificationLogs        NotificationLog[]
+  preferredByCustomers    Customer[]           @relation("CustomerPreferredBranch")
+  customerAddresses       CustomerAddress[]
 
   @@unique([restaurantId, slug])
   @@index([restaurantId, isActive, sortOrder])
@@ -160,6 +171,7 @@ model User {
   sessions       Session[]
   auditLogs      AuditLog[]
   employee       Employee?
+  customerNotes  CustomerNote[]
 
   @@unique([restaurantId, email])
   @@index([email])
@@ -462,6 +474,7 @@ model MenuCategory {
   updatedAt        DateTime             @updatedAt
   items            MenuItem[]
   branchCategories BranchMenuCategory[]
+  promotions       Promotion[]
 
   @@unique([restaurantId, slug])
   @@index([restaurantId, isActive, sortOrder])
@@ -517,6 +530,7 @@ model MenuItem {
   addOnGroupAssignments AddOnGroupAssignment[]
   promotions            Promotion[]
   recipes               Recipe[]
+  customerFavourites    CustomerFavourite[]
 
   @@unique([restaurantId, slug])
   @@index([restaurantId, isActive, isAvailable])
@@ -573,31 +587,51 @@ model AddOn {
 enum DiscountType {
   PERCENT
   FIXED
+  BOGO
 }
 
 model Promotion {
-  id               String       @id @default(cuid())
-  restaurantId     String
-  restaurant       Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  menuItemId       String?
-  menuItem         MenuItem?    @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
-  name             String
-  description      String?
-  code             String?
-  discountType     DiscountType @default(PERCENT)
-  discountValue    Decimal      @db.Decimal(10, 2)
-  startsAt         DateTime?
-  endsAt           DateTime?
-  minOrderAmount   Decimal?     @db.Decimal(10, 2)
-  maxDiscount      Decimal?     @db.Decimal(10, 2)
-  usageLimit       Int?
-  perCustomerLimit Int?
-  serviceTypes     String[]     @default([]) // empty = all services
-  isActive         Boolean      @default(true)
-  createdAt        DateTime     @default(now())
-  updatedAt        DateTime     @updatedAt
+  id                 String           @id @default(cuid())
+  restaurantId       String
+  restaurant         Restaurant       @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  menuItemId         String?
+  menuItem           MenuItem?        @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
+  categoryId         String?
+  category           MenuCategory?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  branchId           String? // null = all branches
+  branch             Branch?          @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  customerId         String? // personal coupon (e.g. loyalty conversion); null = anyone
+  customer           Customer?        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  name               String
+  description        String?
+  code               String?
+  discountType       DiscountType     @default(PERCENT)
+  discountValue      Decimal          @db.Decimal(10, 2) // percent or fixed amount; unused for BOGO
+  buyQuantity        Int? // BOGO: buy this many eligible units
+  getQuantity        Int? // BOGO: get this many discounted
+  getDiscountPercent Decimal          @default(100) @db.Decimal(5, 2) // BOGO: 100 = free
+  startsAt           DateTime?
+  endsAt             DateTime?
+  minOrderAmount     Decimal?         @db.Decimal(10, 2)
+  maxDiscount        Decimal?         @db.Decimal(10, 2)
+  usageLimit         Int?
+  perCustomerLimit   Int?
+  serviceTypes       String[]         @default([]) // empty = all services
+  weekdays           Int[]            @default([]) // 0=Sun..6=Sat; empty = every day
+  timeFrom           String? // "HH:MM" local; with timeTo, overnight windows supported
+  timeTo             String?
+  bannerTitle        String?
+  bannerText         String?
+  bannerImagePath    String?
+  showBanner         Boolean          @default(false)
+  isActive           Boolean          @default(true)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  usages             PromotionUsage[]
+  loyaltyEntries     LoyaltyEntry[]
 
   @@index([restaurantId, isActive])
+  @@index([restaurantId, code])
   @@map("promotions")
 }
 
@@ -772,6 +806,8 @@ model Reservation {
   reference         String               @unique
   tableId           String?
   table             DiningTable?         @relation(fields: [tableId], references: [id], onDelete: SetNull)
+  customerId        String?
+  customer          Customer?            @relation(fields: [customerId], references: [id], onDelete: SetNull)
   customerName      String
   customerPhone     String
   customerEmail     String?
@@ -810,21 +846,37 @@ model ReservationHistory {
 }
 
 model NotificationLog {
-  id            String     @id @default(cuid())
-  restaurantId  String
-  restaurant    Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  event         String
-  channel       String     @default("console")
-  recipient     String?
-  subject       String?
-  body          String
-  status        String     @default("LOGGED")
-  reservationId String?
-  orderId       String?
-  createdAt     DateTime   @default(now())
+  id             String                @id @default(cuid())
+  restaurantId   String
+  restaurant     Restaurant            @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  branchId       String?
+  branch         Branch?               @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  templateId     String?
+  template       NotificationTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  customerId     String?
+  customer       Customer?             @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  event          String
+  channel        String                @default("console") // console | email | whatsapp | push | in_app
+  provider       String                @default("console") // local console provider; no real send
+  recipient      String?
+  subject        String?
+  body           String
+  status         String                @default("LOGGED") // LOGGED | SENT | FAILED | SKIPPED
+  attempts       Int                   @default(0)
+  lastError      String?
+  nextRetryAt    DateTime?
+  sentAt         DateTime?
+  idempotencyKey String?               @unique
+  payload        Json?
+  reservationId  String?
+  orderId        String?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @default(now()) @updatedAt
 
   @@index([restaurantId, createdAt])
+  @@index([restaurantId, status, nextRetryAt])
   @@index([orderId])
+  @@index([customerId, createdAt])
   @@map("notification_logs")
 }
 
@@ -940,21 +992,51 @@ model DeliveryZone {
   @@map("delivery_zones")
 }
 
+enum CustomerStatus {
+  ACTIVE
+  SUSPENDED
+  BLOCKED
+}
+
 model Customer {
-  id           String     @id @default(cuid())
-  restaurantId String
-  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  name         String
-  phone        String
-  email        String?
-  address      String?
-  notes        String?
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
-  orders       Order[]
+  id                 String               @id @default(cuid())
+  restaurantId       String
+  restaurant         Restaurant           @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  preferredBranchId  String?
+  preferredBranch    Branch?              @relation("CustomerPreferredBranch", fields: [preferredBranchId], references: [id], onDelete: SetNull)
+  name               String
+  phone              String
+  email              String?
+  address            String? // legacy single address; saved addresses live in customer_addresses
+  notes              String? // legacy staff note; restricted notes live in customer_notes
+  passwordHash       String? // null = guest profile, no account login
+  status             CustomerStatus       @default(ACTIVE)
+  dateOfBirth        DateTime?
+  preferences        Json? // { dietary: string, spiceLevel: string, seating: string, ... }
+  notificationPrefs  Json? // { email: bool, whatsapp: bool, push: bool, marketing: bool }
+  marketingOptIn     Boolean              @default(false)
+  loyaltyPoints      Int                  @default(0) // cached balance, kept in sync with loyalty_entries
+  lifetimePoints     Int                  @default(0) // total earned (drives tier)
+  lastLoginAt        DateTime?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  orders             Order[]
+  reservations       Reservation[]
+  addresses          CustomerAddress[]
+  sessions           CustomerSession[]
+  resetTokens        PasswordResetToken[]
+  favourites         CustomerFavourite[]
+  staffNotes         CustomerNote[]
+  loyaltyEntries     LoyaltyEntry[]
+  feedback           Feedback[]
+  promotionUsages    PromotionUsage[]
+  personalPromotions Promotion[]
+  notificationLogs   NotificationLog[]
 
   @@unique([restaurantId, phone])
+  @@unique([restaurantId, email])
   @@index([restaurantId, name])
+  @@index([restaurantId, status])
   @@map("customers")
 }
 
@@ -997,6 +1079,9 @@ model Order {
   grandTotal                Decimal                   @default(0) @db.Decimal(12, 2)
   couponCode                String?
   promotionId               String?
+  loyaltyPointsRedeemed     Int                       @default(0)
+  loyaltyDiscount           Decimal                   @default(0) @db.Decimal(12, 2)
+  loyaltyPointsEarned       Int                       @default(0)
   manualDiscount            Decimal                   @default(0) @db.Decimal(12, 2)
   notes                     String?
   cancelReason              String?
@@ -1016,6 +1101,9 @@ model Order {
   history                   OrderStatusHistory[]
   financeTransactions       FinanceTransaction[]
   paymentReceipts           PaymentReceipt[]
+  promotionUsages           PromotionUsage[]
+  loyaltyEntries            LoyaltyEntry[]
+  feedback                  Feedback[]
 
   @@index([branchId, status, createdAt])
   @@index([restaurantId, status, createdAt])
@@ -2124,4 +2212,224 @@ model PaymentReceipt {
 
   @@index([orderId, status])
   @@map("payment_receipts")
+}
+
+// ---------- Phase 10: customers, loyalty, feedback, promotions, notifications (§6.5, §20, §22, §25) ----------
+
+model CustomerAddress {
+  id           String   @id @default(cuid())
+  customerId   String
+  customer     Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  branchId     String?
+  branch       Branch?  @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  label        String   @default("Home")
+  line1        String
+  line2        String?
+  area         String?
+  city         String?
+  postalCode   String?
+  instructions String?
+  isDefault    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([customerId, isDefault])
+  @@map("customer_addresses")
+}
+
+model CustomerSession {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  tokenHash  String   @unique
+  userAgent  String?
+  ipAddress  String?
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  @@index([customerId])
+  @@index([expiresAt])
+  @@map("customer_sessions")
+}
+
+model PasswordResetToken {
+  id         String    @id @default(cuid())
+  customerId String
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([customerId, createdAt])
+  @@map("password_reset_tokens")
+}
+
+model CustomerFavourite {
+  id           String      @id @default(cuid())
+  customerId   String
+  customer     Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  menuItemId   String
+  menuItem     MenuItem    @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  createdAt    DateTime    @default(now())
+  restaurant   Restaurant? @relation(fields: [restaurantId], references: [id])
+  restaurantId String?
+
+  @@unique([customerId, menuItemId])
+  @@index([menuItemId])
+  @@map("customer_favourites")
+}
+
+model CustomerNote {
+  id           String   @id @default(cuid())
+  customerId   String
+  customer     Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  authorId     String?
+  author       User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  body         String
+  isRestricted Boolean  @default(true) // restricted notes need customers.notes permission
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([customerId, createdAt])
+  @@map("customer_notes")
+}
+
+model LoyaltySettings {
+  id                    String     @id @default(cuid())
+  restaurantId          String     @unique
+  restaurant            Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  isEnabled             Boolean    @default(true)
+  earnPointsPerAmount   Int        @default(1) // points earned per earnAmountUnit of spend
+  earnAmountUnit        Decimal    @default(100) @db.Decimal(10, 2) // e.g. 1 point per PKR 100
+  pointValue            Decimal    @default(1) @db.Decimal(10, 4) // currency value of 1 point when redeeming
+  minRedeemPoints       Int        @default(100)
+  maxRedeemPercent      Decimal    @default(50) @db.Decimal(5, 2) // cap: % of subtotal payable in points
+  expiryDays            Int?       @default(365) // null = points never expire
+  earnOnDiscountedTotal Boolean    @default(true) // earn on amount actually payable (excl. delivery/tax)
+  tiers                 Json? // [{ name, minLifetimePoints, earnMultiplier }]
+  updatedAt             DateTime   @updatedAt
+
+  @@map("loyalty_settings")
+}
+
+enum LoyaltyEntryType {
+  EARN
+  REDEEM
+  EXPIRE
+  ADJUST
+  REVERSAL
+}
+
+model LoyaltyEntry {
+  id           String           @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant       @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  customerId   String
+  customer     Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  type         LoyaltyEntryType
+  points       Int // signed: earn/adjust-up positive, redeem/expire negative
+  balanceAfter Int
+  orderId      String?
+  order        Order?           @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  promotionId  String?
+  promotion    Promotion?       @relation(fields: [promotionId], references: [id], onDelete: SetNull)
+  reason       String?
+  actorId      String? // staff user for manual adjustments
+  sourceKey    String?          @unique // idempotency, e.g. earn:<orderId>, redeem:<orderId>
+  expiresAt    DateTime? // for EARN entries: when these points lapse
+  createdAt    DateTime         @default(now())
+
+  @@index([customerId, createdAt])
+  @@index([restaurantId, type, createdAt])
+  @@index([expiresAt])
+  @@map("loyalty_entries")
+}
+
+enum FeedbackStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Feedback {
+  id             String         @id @default(cuid())
+  restaurantId   String
+  restaurant     Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  branchId       String?
+  branch         Branch?        @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  customerId     String?
+  customer       Customer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  orderId        String?
+  order          Order?         @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  rating         Int // 1..5, validated server-side
+  title          String?
+  body           String
+  displayName    String // public name shown only with consentPublish
+  consentPublish Boolean        @default(false)
+  status         FeedbackStatus @default(PENDING)
+  isPublished    Boolean        @default(false)
+  adminResponse  String?
+  respondedById  String?
+  respondedAt    DateTime?
+  moderatedById  String?
+  moderatedAt    DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([restaurantId, status, isPublished, createdAt])
+  @@index([customerId, createdAt])
+  @@index([orderId])
+  @@map("feedback")
+}
+
+model PromotionUsage {
+  id             String    @id @default(cuid())
+  promotionId    String
+  promotion      Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  customerId     String?
+  customer       Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  orderId        String?
+  order          Order?    @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  customerPhone  String?
+  discountAmount Decimal   @default(0) @db.Decimal(12, 2)
+  createdAt      DateTime  @default(now())
+
+  @@index([promotionId, createdAt])
+  @@index([promotionId, customerId])
+  @@index([promotionId, customerPhone])
+  @@map("promotion_usages")
+}
+
+model NotificationTemplate {
+  id           String            @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant        @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  event        String // e.g. order.created, reservation.confirmed (see lib/notifications catalogue)
+  channel      String // console | email | whatsapp | push | in_app
+  subject      String?
+  body         String // supports {{variable}} placeholders
+  isEnabled    Boolean           @default(true)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  logs         NotificationLog[]
+
+  @@unique([restaurantId, event, channel])
+  @@index([restaurantId, event])
+  @@map("notification_templates")
+}
+
+model NewsletterCampaign {
+  id             String     @id @default(cuid())
+  restaurantId   String
+  restaurant     Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  subject        String
+  body           String
+  recipientCount Int        @default(0)
+  provider       String     @default("console") // local console provider; no real send
+  createdById    String?
+  createdAt      DateTime   @default(now())
+
+  @@index([restaurantId, createdAt])
+  @@map("newsletter_campaigns")
 }

@@ -123,11 +123,12 @@ async function syncTicketAndOrder(ticketId: string, actor: Actor) {
       const settings = await getServiceSettings(order.restaurantId);
       if (settings.kitchenNotifyOnReady) {
         const where = order.tableId ? 'waiter (table order)' : order.customerPhone;
-        await prisma.notificationLog.create({ data: { restaurantId: order.restaurantId, orderId: order.id,
-          event: 'order.ready', channel: 'console', recipient: where,
-          subject: `Order ${order.number} is ready`,
-          body: `Order ${order.number} (${order.service}) is ready for ${order.service === 'DINE_IN' ? 'service' : 'collection/dispatch'}. Local log only — no message sent.`,
-          status: 'LOGGED' } }).catch(() => {});
+        const { notify } = await import('@/server/notifications');
+        await notify({ restaurantId: order.restaurantId, event: 'order.ready',
+          recipient: where, customerId: order.customerId, branchId: order.branchId,
+          orderId: order.id,
+          vars: { customerName: order.customerName, orderNumber: order.number, service: order.service },
+          idempotencyKey: `order:${order.id}:ready` }).catch(() => {});
       }
     }
   }

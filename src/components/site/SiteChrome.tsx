@@ -44,10 +44,11 @@ export function SiteHeader({ data, branches = [] }: { data: SiteData; branches?:
           <nav className="hidden items-center gap-8 lg:flex" aria-label="Main">
             {NAV.map((n) => <Link key={n.href} href={n.href} className="text-sm uppercase tracking-widest hover:text-gold transition">{n.label}</Link>)}
             {branches.length > 1 && <BranchSelector branches={branches} variant="header" />}
+            <Link href="/account" className="text-sm uppercase tracking-widest hover:text-gold transition">Account</Link>
             <CartLink />
             <Link href="/reservation" className="rounded-sm bg-gold px-5 py-2.5 text-sm font-semibold uppercase tracking-widest text-black hover:bg-gold-dark transition">Find a Table</Link>
           </nav>
-          <span className="flex items-center gap-3 lg:hidden">{branches.length > 1 && <BranchSelector branches={branches} variant="header" />}<CartLink /><MobileNav items={[...NAV, { label: 'Find a Table', href: '/reservation' }]} /></span>
+          <span className="flex items-center gap-3 lg:hidden">{branches.length > 1 && <BranchSelector branches={branches} variant="header" />}<CartLink /><MobileNav items={[...NAV, { label: 'Account', href: '/account' }, { label: 'Find a Table', href: '/reservation' }]} /></span>
         </div>
       </div>
     </header>

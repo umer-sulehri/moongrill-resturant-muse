@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import { prisma } from '@/lib/db/prisma';
 import { getRestaurant } from '@/server/cms';
-import { activePromotion, discountedPrice, itemAvailability, servicePrice, validateAddOnSelection } from '@/lib/menu';
-import { canTransition, computeTotals, couponDiscount, derivePaymentStatus, expectedCash, round2, serviceKey,
+import { discountedPrice, itemAvailability, servicePrice, validateAddOnSelection } from '@/lib/menu';
+import { canTransition, computeTotals, derivePaymentStatus, expectedCash, round2, serviceKey,
   type OrderServiceKey, type OrderStatusKey } from '@/lib/orders';
+import { evaluatePromotion, promoInWindow } from '@/lib/promotions';
+import { checkRedeem } from '@/lib/loyalty';
 
 import { deductOrderStock, reverseOrderStock, stockManagedShortages } from '@/server/inventory';
 
@@ -31,10 +33,13 @@ export const checkoutSchema = z.object({
   receiptToken: z.string().max(200).optional().nullable(),
   transactionReference: z.string().max(120).optional().nullable(),
   walkIn: z.boolean().optional(),
+  loyaltyPointsToRedeem: z.number().int().min(0).max(1000000).optional(),
   draft: z.boolean().optional(), idempotencyKey: z.string().max(80).optional().nullable(),
 });
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
 export type Actor = { id: string; restaurantId: string; permissions: Set<string> } | null;
+/** Signed-in customer account (Phase 10), resolved server-side from the session cookie. */
+export type CustomerActor = { customerId: string } | null;
 
 const orderInclude = {
   items: { include: { options: true }, orderBy: { createdAt: 'asc' as const } },
@@ -69,7 +74,7 @@ async function buildLines(restaurantId: string, input: CheckoutInput, now: Date,
       include: { category: true, variants: true, addOnGroups: { include: { addOns: true } },
         addOnGroupAssignments: { include: { group: { include: { addOns: true } } } },
         branchMenuItems: branchId ? { where: { branchId } } : false } }),
-    prisma.promotion.findMany({ where: { restaurantId, isActive: true, code: null } }),
+    prisma.promotion.findMany({ where: { restaurantId, isActive: true, code: null, customerId: null } }),
   ]);
   const byId = new Map(items.map((i) => [i.id, i]));
   const built = [];
@@ -103,13 +108,19 @@ async function buildLines(restaurantId: string, input: CheckoutInput, now: Date,
     const unknown = line.addOnIds.filter((id) => !item.addOnGroups.some((g) => g.addOns.some((a) => a.id === id)));
     if (unknown.length) throw new Error(`${item.name}: an add-on selection is invalid.`);
     const listUnit = round2(servicePrice(item, svc) + options.reduce((s, o) => s + o.priceDelta, 0));
-    const promo = activePromotion(promos, item.id, now);
-    const unitPrice = promo && !promo.code ? discountedPrice(listUnit, promo) : listUnit;
+    // Automatic item/category promotions (§22); BOGO is cart-level (quoteOrder).
+    const promo = promos
+      .filter((pr) => pr.discountType !== 'BOGO'
+        && (!pr.menuItemId || pr.menuItemId === item.id)
+        && (!pr.categoryId || pr.categoryId === item.categoryId)
+        && promoInWindow(pr, { service: input.service, now, branchId: branchId ?? null }))
+      .sort((a, b) => discountedPrice(listUnit, a) - discountedPrice(listUnit, b))[0] ?? null;
+    const unitPrice = promo ? discountedPrice(listUnit, promo) : listUnit;
     if (item.stockManaged) {
       const shortages = await stockManagedShortages(item.id, line.quantity);
       if (shortages.length) throw new Error(`${item.name} is sold out (insufficient stock: ${shortages.join(', ')}).`);
     }
-    built.push({ menuItemId: item.id, nameSnapshot: item.name, skuSnapshot: item.sku,
+    built.push({ menuItemId: item.id, categoryId: item.categoryId, nameSnapshot: item.name, skuSnapshot: item.sku,
       categorySnapshot: item.category.name, kitchenStationSnapshot: item.kitchenStation,
       kitchenStationId: item.kitchenStationId, prepTimeSnapshot: item.prepTimeMinutes,
       unitPrice, listUnitPrice: listUnit, quantity: line.quantity,
@@ -119,7 +130,7 @@ async function buildLines(restaurantId: string, input: CheckoutInput, now: Date,
 }
 
 /** Quote without persisting — checkout page shows the same totals the server will charge. */
-export async function quoteOrder(raw: unknown, actor: Actor = null) {
+export async function quoteOrder(raw: unknown, actor: Actor = null, customer: CustomerActor = null) {
   const input = checkoutSchema.parse(raw);
   const restaurant = actor ? await prisma.restaurant.findUnique({ where: { id: actor.restaurantId } }) : await getRestaurant();
   if (!restaurant) throw new Error('Restaurant not configured.');
@@ -144,22 +155,49 @@ export async function quoteOrder(raw: unknown, actor: Actor = null) {
   }
   const lines = await buildLines(restaurant.id, input, new Date(), branch?.id ?? null);
   const subtotal = round2(lines.reduce((s, l) => s + l.lineTotal, 0));
+  const promoLines = lines.map((l) => ({ menuItemId: l.menuItemId, categoryId: l.categoryId,
+    unitPrice: l.unitPrice, quantity: l.quantity }));
+  const promoCtx = { service: input.service, branchId: branch?.id ?? null,
+    customerId: customer?.customerId ?? null };
   let coupon = 0; let promotionId: string | null = null;
+  // Automatic BOGO offers (no code) — best single offer wins (§22).
+  const autoBogos = await prisma.promotion.findMany({ where: { restaurantId: restaurant.id,
+    isActive: true, code: null, customerId: null, discountType: 'BOGO' } });
+  for (const promo of autoBogos) {
+    const res = evaluatePromotion(promo, promoLines, promoCtx);
+    if (!('error' in res) && res.discount > coupon) { coupon = res.discount; promotionId = promo.id; }
+  }
   if (input.couponCode) {
     const promo = await prisma.promotion.findFirst({ where: { restaurantId: restaurant.id,
       code: { equals: input.couponCode.trim(), mode: 'insensitive' } } });
     if (!promo) throw new Error('Coupon code not recognised.');
-    const res = couponDiscount(promo, subtotal, input.service);
+    const res = evaluatePromotion(promo, promoLines, promoCtx);
     if ('error' in res) throw new Error(res.error);
     if (promo.usageLimit != null) {
-      const used = await prisma.order.count({ where: { promotionId: promo.id, status: { not: 'CANCELLED' } } });
+      const used = await prisma.promotionUsage.count({ where: { promotionId: promo.id } });
       if (used >= promo.usageLimit) throw new Error('This coupon has reached its usage limit.');
     }
     if (promo.perCustomerLimit != null) {
-      const used = await prisma.order.count({ where: { promotionId: promo.id, customerPhone: input.customerPhone, status: { not: 'CANCELLED' } } });
+      const used = await prisma.promotionUsage.count({ where: { promotionId: promo.id,
+        OR: [...(customer ? [{ customerId: customer.customerId }] : []),
+          { customerPhone: input.customerPhone }] } });
       if (used >= promo.perCustomerLimit) throw new Error('You have already used this coupon the maximum number of times.');
     }
-    coupon = res.discount; promotionId = promo.id;
+    coupon = round2(coupon + res.discount); promotionId = promo.id;
+  }
+  // Loyalty redemption (§20.2): account required, balance/min/cap enforced server-side.
+  let loyaltyPoints = 0; let loyaltyDiscount = 0;
+  if ((input.loyaltyPointsToRedeem ?? 0) > 0) {
+    if (!customer) throw new Error('Sign in to your account to redeem loyalty points.');
+    const account = await prisma.customer.findUnique({ where: { id: customer.customerId } });
+    if (!account || account.restaurantId !== restaurant.id) throw new Error('Customer account not found.');
+    if (account.status !== 'ACTIVE') throw new Error('This account is not active — please contact the restaurant.');
+    const { getLoyaltySettings } = await import('@/server/loyalty');
+    const loyaltySettings = await getLoyaltySettings(restaurant.id);
+    const check = checkRedeem(input.loyaltyPointsToRedeem!, account.loyaltyPoints,
+      Math.max(0, subtotal - coupon), loyaltySettings);
+    if ('error' in check) throw new Error(check.error);
+    loyaltyPoints = check.points; loyaltyDiscount = check.discount;
   }
   let zone = null;
   if (input.service === 'DELIVERY') {
@@ -169,16 +207,16 @@ export async function quoteOrder(raw: unknown, actor: Actor = null) {
     const min = Math.max(Number(branch?.deliveryMinOrder ?? settings.deliveryMinOrder), Number(zone.minOrder ?? 0));
     if (subtotal < min) throw new Error(`Minimum delivery order is ${restaurant.currency} ${min}.`);
   }
-  const totals = computeTotals({ lines, couponDiscount: coupon, manualDiscount: input.manualDiscount ?? 0,
+  const totals = computeTotals({ lines, couponDiscount: round2(coupon + loyaltyDiscount), manualDiscount: input.manualDiscount ?? 0,
     taxRatePercent: Number(branch?.taxRatePercent ?? settings.taxRatePercent),
     serviceChargePercent: input.service === 'DINE_IN'
       ? Number(branch?.serviceChargePercent ?? settings.serviceChargePercent) : 0,
     deliveryFee: zone ? Number(zone.fee) : branch && input.service === 'DELIVERY' ? Number(branch.deliveryFee) : 0 });
-  return { input, restaurant, settings, lines, totals, couponDiscount: coupon, promotionId, zone, branch };
+  return { input, restaurant, settings, lines, totals, couponDiscount: coupon, promotionId, zone, branch, loyaltyPoints, loyaltyDiscount };
 }
 
-export async function createOrder(raw: unknown, actor: Actor = null) {
-  const q = await quoteOrder(raw, actor);
+export async function createOrder(raw: unknown, actor: Actor = null, customer: CustomerActor = null) {
+  const q = await quoteOrder(raw, actor, customer);
   const { input, restaurant, settings, lines, totals } = q;
   const now = new Date();
   if (input.idempotencyKey) {
@@ -187,7 +225,7 @@ export async function createOrder(raw: unknown, actor: Actor = null) {
   }
   const enabled = input.service === 'DINE_IN' ? settings.dineInEnabled : input.service === 'PICKUP' ? settings.pickupEnabled : settings.deliveryEnabled;
   if (!enabled) throw new Error(`${input.service.replace('_', '-').toLowerCase()} ordering is currently unavailable.`);
-  if (!actor && !settings.guestCheckoutEnabled) throw new Error('Guest checkout is disabled — please call the restaurant to order.');
+  if (!actor && !customer && !settings.guestCheckoutEnabled) throw new Error('Guest checkout is disabled — please sign in or call the restaurant to order.');
   if ((input.manualDiscount ?? 0) > 0 && !(actor && actor.permissions.has('orders.apply_discount')))
     throw new Error('Applying a manual discount needs the orders.apply_discount permission.');
   if (!input.draft && input.channel === 'WEBSITE') {
@@ -218,21 +256,28 @@ export async function createOrder(raw: unknown, actor: Actor = null) {
   const status = input.draft ? 'DRAFT' as const
     : settings.orderAcceptanceMode === 'MANUAL' && input.channel === 'WEBSITE' ? 'PENDING_CONFIRMATION' as const : 'CONFIRMED' as const;
   const order = await prisma.$transaction(async (tx) => {
-    const customer = await tx.customer.upsert({
+    // Signed-in account wins; otherwise upsert a guest profile by phone.
+    const account = customer ? await tx.customer.findUnique({ where: { id: customer.customerId } }) : null;
+    if (customer && (!account || account.restaurantId !== restaurant.id))
+      throw new Error('Customer account not found.');
+    if (account && account.status !== 'ACTIVE')
+      throw new Error('This account is not active — please contact the restaurant.');
+    const cust = account ?? await tx.customer.upsert({
       where: { restaurantId_phone: { restaurantId: restaurant.id, phone: input.customerPhone } },
       update: { name: input.customerName, email: input.customerEmail ?? undefined,
         address: input.deliveryAddress ?? undefined },
       create: { restaurantId: restaurant.id, name: input.customerName, phone: input.customerPhone,
         email: input.customerEmail ?? null, address: input.deliveryAddress ?? null },
     });
-    return tx.order.create({
+    const created = await tx.order.create({
+
       data: { restaurantId: restaurant.id, branchId: q.branch?.id ?? null,
         paymentMethodChoice: input.paymentMethodChoice ?? null,
         paymentVerificationStatus: input.receiptToken ? 'PENDING_VERIFICATION' as const : 'UNPAID' as const,
         estimatedReadyAt: new Date(now.getTime() + ((q.branch?.prepMinutes ?? settings.pickupPrepMinutes)
           + (input.service === 'DELIVERY' ? (q.zone?.estimateMinutes ?? q.branch?.deliveryEstimateMinutes ?? settings.deliveryEstimateMinutes) : 0)) * 60000),
         number: ref(), channel: input.channel, service: input.service,
-        status, customerId: customer.id, customerName: input.customerName, customerPhone: input.customerPhone,
+        status, customerId: cust.id, customerName: input.customerName, customerPhone: input.customerPhone,
         customerEmail: input.customerEmail ?? null, tableId: input.tableId ?? null,
         reservationId: input.reservationId ?? null, tableSessionId: input.tableSessionId ?? null,
         deliveryZoneId: q.zone?.id ?? null, deliveryAddress: input.deliveryAddress ?? null,
@@ -240,17 +285,39 @@ export async function createOrder(raw: unknown, actor: Actor = null) {
         subtotal: totals.subtotal, discountTotal: totals.discountTotal, taxTotal: totals.taxTotal,
         serviceChargeTotal: totals.serviceChargeTotal, deliveryFee: totals.deliveryFee, grandTotal: totals.grandTotal,
         couponCode: input.couponCode?.trim().toUpperCase() ?? null, promotionId: q.promotionId,
+        loyaltyPointsRedeemed: q.loyaltyPoints, loyaltyDiscount: q.loyaltyDiscount,
         manualDiscount: input.manualDiscount ?? 0, notes: input.notes ?? null,
         createdById: actor?.id ?? null, idempotencyKey: input.idempotencyKey ?? null,
-        items: { create: lines.map(({ options, ...l }) => ({ ...l, options: { create: options } })) },
+        items: { create: lines.map(({ options, categoryId: _c, ...l }) => { void _c; return { ...l, options: { create: options } }; }) },
         history: { create: { toStatus: status, actorId: actor?.id ?? null } },
       }, include: orderInclude });
+    if (q.promotionId && q.couponDiscount > 0)
+      await tx.promotionUsage.create({ data: { promotionId: q.promotionId, customerId: cust.id,
+        orderId: created.id, customerPhone: input.customerPhone, discountAmount: q.couponDiscount } });
+    if (q.loyaltyPoints > 0) {
+      const { redeemInTx } = await import('@/server/loyalty');
+      await redeemInTx(tx, { restaurantId: restaurant.id, customerId: cust.id,
+        points: q.loyaltyPoints, discount: q.loyaltyDiscount, orderId: created.id });
+    }
+    return created;
   });
   if (input.receiptToken) {
     const { attachReceiptToOrder } = await import('@/server/branches');
     await attachReceiptToOrder(order.id, input.receiptToken, totals.grandTotal);
   }
   await audit(actor?.id ?? null, 'order.create', order.id, { number: order.number, channel: input.channel, branchId: q.branch?.id ?? null });
+  if (status !== 'DRAFT') {
+    const { notify } = await import('@/server/notifications');
+    const vars = { customerName: order.customerName, orderNumber: order.number,
+      service: order.service, total: `${restaurant.currency} ${Number(order.grandTotal)}` };
+    await notify({ restaurantId: restaurant.id, event: 'order.created',
+      recipient: order.customerEmail ?? order.customerPhone, customerId: order.customerId,
+      branchId: order.branchId, orderId: order.id, vars,
+      idempotencyKey: `order:${order.id}:created` }).catch(() => {});
+    await notify({ restaurantId: restaurant.id, event: 'staff.new_order',
+      recipient: 'staff', branchId: order.branchId, orderId: order.id, vars,
+      idempotencyKey: `order:${order.id}:staff_new` }).catch(() => {});
+  }
   await deductOrderStock(order.id, actor).catch(() => {}); // §16.3, idempotent
   if (order.tableId && status !== 'DRAFT')
     await prisma.diningTable.updateMany({ where: { id: order.tableId, status: { in: ['AVAILABLE', 'RESERVED', 'SEATED', 'WAITING_ORDER'] } },
@@ -262,7 +329,7 @@ async function recompute(orderId: string) {
   const order = await prisma.order.findUniqueOrThrow({ where: { id: orderId }, include: { items: true, payments: true } });
   const settings = await getServiceSettings(order.restaurantId);
   const totals = computeTotals({ lines: order.items.map((i) => ({ unitPrice: Number(i.unitPrice), quantity: i.quantity })),
-    couponDiscount: Math.max(0, Number(order.discountTotal) - Number(order.manualDiscount)),
+    couponDiscount: Math.max(0, Number(order.discountTotal) - Number(order.manualDiscount)), // includes loyalty bucket
     manualDiscount: Number(order.manualDiscount), taxRatePercent: Number(settings.taxRatePercent),
     serviceChargePercent: order.service === 'DINE_IN' ? Number(settings.serviceChargePercent) : 0,
     deliveryFee: Number(order.deliveryFee) });
@@ -286,9 +353,31 @@ export async function transitionOrder(orderId: string, to: OrderStatusKey, actor
     return o;
   });
   await audit(actor?.id ?? null, `order.${to.toLowerCase()}`, orderId, { reason });
-  if (to === 'CANCELLED') await reverseOrderStock(orderId, actor).catch(() => {});
-  else await deductOrderStock(orderId, actor).catch(() => {});
-  return updated;
+  if (to === 'CANCELLED') {
+    await reverseOrderStock(orderId, actor).catch(() => {});
+    const { reverseOrderLoyalty } = await import('@/server/loyalty');
+    await reverseOrderLoyalty(orderId).catch(() => {});
+    await prisma.promotionUsage.deleteMany({ where: { orderId } }).catch(() => {});
+  } else await deductOrderStock(orderId, actor).catch(() => {});
+  let pointsEarned = 0;
+  if (to === 'COMPLETED') {
+    const { earnForOrder } = await import('@/server/loyalty');
+    const entry = await earnForOrder(orderId).catch(() => null);
+    pointsEarned = entry?.points ?? 0;
+  }
+  const eventByStatus: Record<string, string> = { ACCEPTED: 'order.accepted', READY: 'order.ready',
+    OUT_FOR_DELIVERY: 'order.out_for_delivery', COMPLETED: 'order.completed', CANCELLED: 'order.cancelled' };
+  if (eventByStatus[to]) {
+    const { notify } = await import('@/server/notifications');
+    await notify({ restaurantId: updated.restaurantId, event: eventByStatus[to],
+      recipient: updated.customerEmail ?? updated.customerPhone, customerId: updated.customerId,
+      branchId: updated.branchId, orderId,
+      vars: { customerName: updated.customerName, orderNumber: updated.number,
+        service: updated.service, total: Number(updated.grandTotal),
+        pointsEarned, reason: reason ?? '' },
+      idempotencyKey: `order:${orderId}:${to.toLowerCase()}` }).catch(() => {});
+  }
+  return prisma.order.findUniqueOrThrow({ where: { id: orderId }, include: orderInclude });
 }
 
 export async function recordPayment(orderId: string, input: { amount: number; method: string; kind?: 'PAYMENT' | 'REFUND'; reference?: string; reason?: string }, actor: Actor) {
@@ -328,8 +417,8 @@ export async function addItemsToOrder(orderId: string, linesRaw: unknown, actor:
   const lines = z.array(cartLineSchema).min(1).parse(linesRaw);
   const built = await buildLines(order.restaurantId,
     { service: order.service, lines } as CheckoutInput, new Date());
-  await prisma.$transaction(built.map(({ options, ...l }) =>
-    prisma.orderItem.create({ data: { ...l, orderId, options: { create: options } } })));
+  await prisma.$transaction(built.map(({ options, categoryId: _c, ...l }) => { void _c;
+    return prisma.orderItem.create({ data: { ...l, orderId, options: { create: options } } }); }));
   await audit(actor?.id ?? null, 'order.add_items', orderId, { count: built.length });
   return recompute(orderId);
 }

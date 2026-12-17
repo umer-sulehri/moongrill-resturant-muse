@@ -48,7 +48,7 @@ export async function getSiteData(branchId?: string | null) {
         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], take: 8,
         include: { category: true, variants: { orderBy: { sortOrder: 'asc' } }, addOnGroups: { include: { addOns: true }, orderBy: { sortOrder: 'asc' } } },
       }),
-      prisma.promotion.findMany({ where: { restaurantId: rid, isActive: true }, orderBy: { createdAt: 'desc' } }),
+      prisma.promotion.findMany({ where: { restaurantId: rid, isActive: true, customerId: null }, orderBy: { createdAt: 'desc' } }),
     ]);
   let featured = featuredItems.map((i) => mergeAddOnGroups(i));
   let branch = null;
@@ -150,7 +150,7 @@ export async function getMenu(opts: MenuFilters = {}) {
       orderBy: [{ category: { sortOrder: 'asc' } }, { sortOrder: 'asc' }, { name: 'asc' }],
       select: PUBLIC_ITEM,
     }),
-    prisma.promotion.findMany({ where: { restaurantId: restaurant.id, isActive: true }, orderBy: { createdAt: 'desc' } }),
+    prisma.promotion.findMany({ where: { restaurantId: restaurant.id, isActive: true, customerId: null }, orderBy: { createdAt: 'desc' } }),
   ]);
   const now = new Date();
   let items = rawItems.map((raw) => {
@@ -182,7 +182,7 @@ export async function getMenuItem(slug: string, branchId?: string | null) {
     select: PUBLIC_ITEM,
   });
   if (!item) return null;
-  const promotions = await prisma.promotion.findMany({ where: { restaurantId: restaurant.id, isActive: true } });
+  const promotions = await prisma.promotion.findMany({ where: { restaurantId: restaurant.id, isActive: true, customerId: null } });
   let merged = mergeAddOnGroups(item);
   let branch = null;
   if (branchId) {

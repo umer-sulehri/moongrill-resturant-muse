@@ -10,6 +10,10 @@ import { formatPrice } from '@/lib/format';
 type Zone = { id: string; name: string; areas: string | null; fee: number; minOrder: number | null; estimateMinutes: number | null };
 type Table = { id: string; number: string; capacity: number; status: string };
 type Totals = { subtotal: number; discountTotal: number; taxTotal: number; serviceChargeTotal: number; deliveryFee: number; grandTotal: number };
+type AccountMe = { customer: { name: string; email: string | null; phone: string; loyaltyPoints: number };
+  addresses: { id: string; label: string; line1: string; area: string | null; city: string | null;
+    instructions: string | null; isDefault: boolean }[];
+  loyaltySettings: { isEnabled: boolean; minRedeemPoints: number; pointValue: number; maxRedeemPercent: number } };
 const input = 'w-full rounded-sm border border-white/15 bg-eerie-1 px-4 py-3 outline-none placeholder:text-quick-silver focus:border-gold';
 const label = 'block text-xs uppercase tracking-[0.25em] text-gold mb-2';
 
@@ -45,6 +49,24 @@ export default function CheckoutForm({ currency, zones, tables, settings, branch
     tableId: '', reservationRef: '', deliveryZoneId: zones[0]?.id ?? '', deliveryAddress: '',
     deliveryInstructions: '', pickupAt: '', notes: '' });
   const [totals, setTotals] = useState<Totals | null>(null);
+  const [account, setAccount] = useState<AccountMe | null>(null);
+  const [loyaltyPoints, setLoyaltyPoints] = useState('');
+  const [loyaltyInfo, setLoyaltyInfo] = useState<{ points: number; discount: number } | null>(null);
+  useEffect(() => {
+    fetch('/api/v1/account/me').then(async (res) => {
+      if (!res.ok) return;
+      const me = await res.json() as AccountMe;
+      setAccount(me);
+      setForm((f) => ({ ...f,
+        customerName: f.customerName || me.customer.name,
+        customerPhone: f.customerPhone || me.customer.phone,
+        customerEmail: f.customerEmail || me.customer.email || '',
+        deliveryAddress: f.deliveryAddress || (() => {
+          const a = me.addresses.find((x) => x.isDefault) ?? me.addresses[0];
+          return a ? [a.line1, a.area, a.city].filter(Boolean).join(', ') : '';
+        })() }));
+    }).catch(() => {});
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
@@ -57,6 +79,7 @@ export default function CheckoutForm({ currency, zones, tables, settings, branch
     deliveryInstructions: form.deliveryInstructions || null,
     pickupAt: service === 'PICKUP' && form.pickupAt ? new Date(form.pickupAt).toISOString() : null,
     notes: form.notes || null, branchId: branch?.id ?? null,
+    loyaltyPointsToRedeem: Number(loyaltyPoints) > 0 ? Math.floor(Number(loyaltyPoints)) : 0,
     paymentMethodChoice: chosenPaymentKey, walkIn: service === 'DINE_IN' ? walkIn : false,
     lines: lines.map((l) => ({ menuItemId: l.menuItemId, quantity: l.quantity,
       variantId: l.variantId ?? null, addOnIds: l.addOnIds, notes: l.notes ?? null })),
@@ -68,7 +91,8 @@ export default function CheckoutForm({ currency, zones, tables, settings, branch
       const res = await fetch('/api/v1/orders/quote', { method: 'POST',
         headers: { 'Content-Type': 'application/json' }, body: payloadJson });
       const data = await res.json().catch(() => ({}));
-      if (res.ok) { setTotals(data.totals); setError(null); }
+      if (res.ok) { setTotals(data.totals); setError(null);
+        setLoyaltyInfo(data.loyaltyPoints ? { points: data.loyaltyPoints, discount: data.loyaltyDiscount } : null); }
       else { setTotals(null); setError(data.error ?? 'Could not price this order.'); }
     }, 400);
     return () => clearTimeout(t);
@@ -160,6 +184,37 @@ export default function CheckoutForm({ currency, zones, tables, settings, branch
           <div><label className={label} htmlFor="co-notes">Order notes</label>
             <input id="co-notes" value={form.notes} onChange={(e) => set('notes', e.target.value)} className={input} /></div>
         </div>
+        {account && account.addresses.length > 0 && service === 'DELIVERY' && (
+          <div><label className={label} htmlFor="co-saved-address">Saved address</label>
+            <select id="co-saved-address" className={input} defaultValue=""
+              onChange={(e) => { const a = account.addresses.find((x) => x.id === e.target.value);
+                if (a) { set('deliveryAddress', [a.line1, a.area, a.city].filter(Boolean).join(', '));
+                  if (a.instructions) set('deliveryInstructions', a.instructions); } }}>
+              <option value="">Choose a saved address…</option>
+              {account.addresses.map((a) => <option key={a.id} value={a.id}>
+                {a.label}: {[a.line1, a.area, a.city].filter(Boolean).join(', ')}</option>)}
+            </select></div>
+        )}
+        {account && account.loyaltySettings.isEnabled && (
+          <div className="rounded-md border border-gold/30 bg-eerie-1 p-5">
+            <label className={label} htmlFor="co-loyalty">Loyalty points</label>
+            <p className="mb-3 text-sm text-quick-silver">
+              You have <strong className="text-gold">{account.customer.loyaltyPoints} points</strong>
+              {' '}(1 point = {formatPrice(account.loyaltySettings.pointValue, currency)},
+              redeem at least {account.loyaltySettings.minRedeemPoints},
+              up to {account.loyaltySettings.maxRedeemPercent}% of the order).</p>
+            <input id="co-loyalty" type="number" min={0} max={account.customer.loyaltyPoints}
+              className={input} placeholder="Points to redeem (optional)" value={loyaltyPoints}
+              onChange={(e) => setLoyaltyPoints(e.target.value)} />
+            {loyaltyInfo && <p className="mt-2 text-sm text-emerald-300">
+              Redeeming {loyaltyInfo.points} points saves {formatPrice(loyaltyInfo.discount, currency)}.</p>}
+          </div>
+        )}
+        {!account && (
+          <p className="text-sm text-quick-silver">
+            <Link href="/account/login?next=/checkout" className="text-gold hover:underline">Sign in</Link>
+            {' '}to use saved addresses and loyalty points, or check out as guest.</p>
+        )}
         <fieldset>
           <legend className={label}>Payment{branch ? ` — ${branch.name}` : ''}</legend>
           <div className="flex flex-wrap gap-3">

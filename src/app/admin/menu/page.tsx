@@ -20,16 +20,6 @@ const categoryFields = (parents: { id: string; name: string }[]): FieldDef[] => 
   { name: 'pickupEnabled', label: 'Pickup', type: 'checkbox' },
   { name: 'deliveryEnabled', label: 'Delivery', type: 'checkbox' },
 ];
-const PROMOTION: FieldDef[] = [
-  { name: 'name', label: 'Promotion name', required: true },
-  { name: 'description', label: 'Description', type: 'textarea' },
-  { name: 'code', label: 'Code (optional)' },
-  { name: 'discountType', label: 'Discount type', type: 'select', options: ['PERCENT', 'FIXED'] },
-  { name: 'discountValue', label: 'Discount value (% or PKR)', type: 'number', step: '0.01' },
-  { name: 'startsAt', label: 'Starts', type: 'datetime-local' },
-  { name: 'endsAt', label: 'Ends', type: 'datetime-local' },
-  { name: 'isActive', label: 'Active', type: 'checkbox' },
-];
 
 type ItemRow = Awaited<ReturnType<typeof loadItems>>[number];
 async function loadItems(rid: string) {
@@ -206,8 +196,12 @@ export default async function AdminMenuPage({ searchParams }: { searchParams: Pr
           ) : <p className="mt-4 text-sm text-neutral-500">Add a category above before creating dishes.</p>}
         </section>
         <BranchMenuSection user={user} branchId={(await searchParams).branch} currency={currency} />
-        <EntityManager title="Promotions" entity="promotion" backTo={BACK} fields={PROMOTION} rows={plain(promotions)}
-          summary={(r) => `${r.name}${r.code ? ` (${r.code})` : ''} ${r.isActive ? '' : '(inactive)'}`} />
+        <section className="rounded-lg border border-neutral-200 bg-white p-4">
+          <h2 className="font-semibold">Promotions</h2>
+          <p className="mt-1 text-sm text-neutral-500">{promotions.length} promotions configured.
+            Percentage, fixed, coupon and BOGO offers, banners and the newsletter are managed in{' '}
+            <a className="underline" href="/admin/promotions">Admin → Promotions</a>.</p>
+        </section>
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import DishSelector from '@/components/site/DishSelector';
+import FavouriteButton from '@/components/site/FavouriteButton';
 import { formatPrice } from '@/lib/format';
 import { activePromotion, discountedPrice } from '@/lib/menu';
 import { getMenuItem } from '@/server/cms';
@@ -12,7 +13,7 @@ export default async function DishPage({ params }: { params: Promise<{ slug: str
   const data = await getMenuItem(slug, await selectedBranchCookie());
   if (!data) notFound();
   const { item, promotions, currency, branch } = data;
-  const promo = activePromotion(promotions, item.id);
+  const promo = activePromotion(promotions, item.id, new Date(), { categoryId: item.categoryId, branchId: branch?.id ?? null });
   const base = discountedPrice(Number(item.price), promo);
   const gallery = item.images.length ? item.images : item.imagePath ? [{ id: 'primary', imagePath: item.imagePath, altText: item.name }] : [];
   return (
@@ -38,6 +39,7 @@ export default async function DishPage({ params }: { params: Promise<{ slug: str
         <div>
           <p className="text-xs uppercase tracking-[0.4em] text-gold">{item.category.name}{branch ? ` · ${branch.name}` : ''}</p>
           <h1 className="font-display mt-3 text-5xl">{item.name}</h1>
+          <div className="mt-4"><FavouriteButton menuItemId={item.id} /></div>
           <p className="mt-4 flex items-baseline gap-3">
             <span className="font-display text-3xl text-gold">{formatPrice(base, currency)}</span>
             {promo && <span className="text-quick-silver line-through">{formatPrice(item.price, currency)}</span>}
