@@ -59,6 +59,12 @@ model Restaurant {
   wastageRecords        WastageRecord[]
   purchaseOrders        PurchaseOrder[]
   supplierInvoices      SupplierInvoice[]
+  departments           Department[]
+  employees             Employee[]
+  shifts                Shift[]
+  leaveTypes            LeaveType[]
+  holidays              Holiday[]
+  payrollRuns           PayrollRun[]
 
   @@map("restaurants")
 }
@@ -113,6 +119,7 @@ model User {
   overrides      UserPermissionOverride[]
   sessions       Session[]
   auditLogs      AuditLog[]
+  employee       Employee?
 
   @@unique([restaurantId, email])
   @@index([email])
@@ -1515,4 +1522,299 @@ model SupplierCreditNote {
 
   @@index([supplierId, createdAt])
   @@map("supplier_credit_notes")
+}
+
+// Phase 8 — Employees & HR (project.md §19)
+enum EmploymentStatus {
+  ACTIVE
+  ON_LEAVE
+  SUSPENDED
+  TERMINATED
+  RESIGNED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  ABSENT
+  HALF_DAY
+  ON_LEAVE
+  WEEKLY_OFF
+  HOLIDAY
+}
+
+enum AttendanceSource {
+  CHECK_IN
+  MANUAL
+}
+
+enum CorrectionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum LeaveRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum PayrollStatus {
+  DRAFT
+  APPROVED
+  PAID
+}
+
+enum PayrollLineStatus {
+  DRAFT
+  APPROVED
+  PAID
+}
+
+model Department {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  name         String
+  description  String?
+  isActive     Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  employees    Employee[]
+
+  @@unique([restaurantId, name])
+  @@map("departments")
+}
+
+model Employee {
+  id                    String            @id @default(cuid())
+  restaurantId          String
+  restaurant            Restaurant        @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  departmentId          String?
+  department            Department?       @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  userId                String?           @unique
+  user                  User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  employeeCode          String
+  firstName             String
+  lastName              String
+  email                 String?
+  phone                 String?
+  address               String?
+  emergencyContactName  String?
+  emergencyContactPhone String?
+  designation           String
+  joiningDate           DateTime
+  status                EmploymentStatus  @default(ACTIVE)
+  weeklyOffDays         Int[]             @default([0])
+  basicSalary           Decimal           @default(0) @db.Decimal(14, 2)
+  allowances            Decimal           @default(0) @db.Decimal(14, 2)
+  overtimeRatePerHour   Decimal           @default(0) @db.Decimal(14, 2)
+  documents             Json?
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+  shiftAssignments      ShiftAssignment[]
+  attendance            Attendance[]
+  leaveRequests         LeaveRequest[]
+  leaveBalances         LeaveBalance[]
+  payrollLines          PayrollLine[]
+  advances              SalaryAdvance[]
+
+  @@unique([restaurantId, employeeCode])
+  @@index([restaurantId, status])
+  @@map("employees")
+}
+
+model Shift {
+  id           String            @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant        @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  name         String
+  startTime    String
+  endTime      String
+  breakMinutes Int               @default(30)
+  graceMinutes Int               @default(10)
+  isActive     Boolean           @default(true)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  assignments  ShiftAssignment[]
+
+  @@unique([restaurantId, name])
+  @@map("shifts")
+}
+
+model ShiftAssignment {
+  id            String    @id @default(cuid())
+  employeeId    String
+  employee      Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  shiftId       String
+  shift         Shift     @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  effectiveFrom DateTime
+  effectiveTo   DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([employeeId, effectiveFrom])
+  @@map("shift_assignments")
+}
+
+model Attendance {
+  id              String                 @id @default(cuid())
+  employeeId      String
+  employee        Employee               @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date            DateTime               @db.Date
+  checkIn         DateTime?
+  checkOut        DateTime?
+  breakMinutes    Int                    @default(0)
+  status          AttendanceStatus       @default(PRESENT)
+  source          AttendanceSource       @default(CHECK_IN)
+  lateMinutes     Int                    @default(0)
+  earlyMinutes    Int                    @default(0)
+  workedMinutes   Int                    @default(0)
+  overtimeMinutes Int                    @default(0)
+  notes           String?
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+  corrections     AttendanceCorrection[]
+
+  @@unique([employeeId, date])
+  @@index([date, status])
+  @@map("attendance")
+}
+
+model AttendanceCorrection {
+  id               String           @id @default(cuid())
+  attendanceId     String
+  attendance       Attendance       @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+  requestedById    String?
+  reason           String
+  proposedCheckIn  DateTime?
+  proposedCheckOut DateTime?
+  status           CorrectionStatus @default(PENDING)
+  decidedById      String?
+  decidedAt        DateTime?
+  createdAt        DateTime         @default(now())
+
+  @@map("attendance_corrections")
+}
+
+model LeaveType {
+  id           String         @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  name         String
+  daysPerYear  Decimal        @default(0) @db.Decimal(6, 2)
+  isPaid       Boolean        @default(true)
+  isActive     Boolean        @default(true)
+  createdAt    DateTime       @default(now())
+  requests     LeaveRequest[]
+  balances     LeaveBalance[]
+
+  @@unique([restaurantId, name])
+  @@map("leave_types")
+}
+
+model LeaveBalance {
+  id          String    @id @default(cuid())
+  employeeId  String
+  employee    Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  leaveTypeId String
+  leaveType   LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
+  year        Int
+  entitled    Decimal   @db.Decimal(6, 2)
+  used        Decimal   @default(0) @db.Decimal(6, 2)
+
+  @@unique([employeeId, leaveTypeId, year])
+  @@map("leave_balances")
+}
+
+model LeaveRequest {
+  id          String             @id @default(cuid())
+  employeeId  String
+  employee    Employee           @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  leaveTypeId String
+  leaveType   LeaveType          @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
+  startDate   DateTime           @db.Date
+  endDate     DateTime           @db.Date
+  days        Decimal            @db.Decimal(6, 2)
+  reason      String?
+  status      LeaveRequestStatus @default(PENDING)
+  decidedById String?
+  decidedAt   DateTime?
+  createdAt   DateTime           @default(now())
+
+  @@index([employeeId, status])
+  @@map("leave_requests")
+}
+
+model Holiday {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  name         String
+  date         DateTime   @db.Date
+  createdAt    DateTime   @default(now())
+
+  @@unique([restaurantId, date])
+  @@map("holidays")
+}
+
+model SalaryAdvance {
+  id                       String   @id @default(cuid())
+  employeeId               String
+  employee                 Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  amount                   Decimal  @db.Decimal(14, 2)
+  date                     DateTime
+  recoveredInPayrollLineId String?
+  notes                    String?
+  createdAt                DateTime @default(now())
+
+  @@map("salary_advances")
+}
+
+model PayrollRun {
+  id           String        @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  periodStart  DateTime      @db.Date
+  periodEnd    DateTime      @db.Date
+  status       PayrollStatus @default(DRAFT)
+  approvedById String?
+  approvedAt   DateTime?
+  paidAt       DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  lines        PayrollLine[]
+
+  @@unique([restaurantId, periodStart, periodEnd])
+  @@map("payroll_runs")
+}
+
+model PayrollLine {
+  id                   String            @id @default(cuid())
+  payrollRunId         String
+  payrollRun           PayrollRun        @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
+  employeeId           String
+  employee             Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  basicSalary          Decimal           @db.Decimal(14, 2)
+  allowances           Decimal           @default(0) @db.Decimal(14, 2)
+  overtimeHours        Decimal           @default(0) @db.Decimal(8, 2)
+  overtimePay          Decimal           @default(0) @db.Decimal(14, 2)
+  bonuses              Decimal           @default(0) @db.Decimal(14, 2)
+  advances             Decimal           @default(0) @db.Decimal(14, 2)
+  deductions           Decimal           @default(0) @db.Decimal(14, 2)
+  unpaidLeaveDays      Decimal           @default(0) @db.Decimal(6, 2)
+  unpaidLeaveDeduction Decimal           @default(0) @db.Decimal(14, 2)
+  absentDays           Int               @default(0)
+  netPayable           Decimal           @db.Decimal(14, 2)
+  status               PayrollLineStatus @default(DRAFT)
+  paymentMethod        String?
+  paymentReference     String?
+  paidAt               DateTime?
+  breakdown            Json?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  @@unique([payrollRunId, employeeId])
+  @@map("payroll_lines")
 }
