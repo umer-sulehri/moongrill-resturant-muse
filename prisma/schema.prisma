@@ -51,6 +51,14 @@ model Restaurant {
   registerShifts        CashRegisterShift[]
   kitchenStations       KitchenStation[]
   kitchenTickets        KitchenTicket[]
+  suppliers             Supplier[]
+  inventoryItems        InventoryItem[]
+  stockMovements        StockMovement[]
+  recipes               Recipe[]
+  stockCounts           StockCount[]
+  wastageRecords        WastageRecord[]
+  purchaseOrders        PurchaseOrder[]
+  supplierInvoices      SupplierInvoice[]
 
   @@map("restaurants")
 }
@@ -458,6 +466,7 @@ model MenuItem {
   variants          MenuVariant[]
   addOnGroups       AddOnGroup[]
   promotions        Promotion[]
+  recipes           Recipe[]
 
   @@unique([restaurantId, slug])
   @@index([restaurantId, isActive, isAvailable])
@@ -846,6 +855,10 @@ model ServiceSettings {
   kitchenWarningPercent     Int        @default(75) // elapsed >= this % of expected prep = warning
   kitchenSoundEnabled       Boolean    @default(true)
   kitchenNotifyOnReady      Boolean    @default(true)
+  stockDeductionPoint       String     @default("PREPARING") // ACCEPTANCE | PREPARING | COMPLETION (§16.3)
+  wastageApprovalThreshold  Decimal    @default(2000) @db.Decimal(12, 2) // PKR cost above which wastage needs approval
+  expiryAlertDays           Int        @default(7)
+  wastageAlertQty           Decimal    @default(10) @db.Decimal(14, 3) // 7-day wastage qty flag
   updatedAt                 DateTime   @updatedAt
 
   @@map("service_settings")
@@ -969,6 +982,8 @@ model OrderItem {
   isAdjustment           Boolean           @default(false) // split-bill share lines
   createdAt              DateTime          @default(now())
   options                OrderItemOption[]
+  costSnapshot           Decimal?          @db.Decimal(12, 2) // historical recipe cost at deduction (§16.2)
+  stockMovements         StockMovement[]
 
   @@index([orderId])
   @@index([kitchenTicketId, kitchenStatus])
@@ -1111,4 +1126,393 @@ model KitchenTicket {
   @@index([restaurantId, status, createdAt])
   @@index([stationId, status])
   @@map("kitchen_tickets")
+}
+
+// ---------- Phase 7: inventory, recipes, purchasing (project.md §15–§17) ----------
+enum InventoryItemType {
+  INGREDIENT
+  RAW_MATERIAL
+  BEVERAGE
+  PACKAGING
+  CLEANING
+  OTHER
+}
+
+enum StockMovementType {
+  OPENING
+  PURCHASE_RECEIPT
+  SALE_CONSUMPTION
+  WASTAGE
+  DAMAGE
+  SUPPLIER_RETURN
+  CUSTOMER_RETURN
+  ADJUSTMENT
+  COUNT_RECONCILIATION
+  CANCELLATION_RETURN
+  TRANSFER
+}
+
+enum StockCountStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+}
+
+enum WastageReason {
+  EXPIRED
+  DAMAGED
+  OVER_PREPARED
+  SPOILED
+  SPILLAGE
+  OTHER
+}
+
+enum WastageStatus {
+  PENDING_APPROVAL
+  RECORDED
+  REJECTED
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  SENT
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+enum SupplierInvoiceStatus {
+  UNPAID
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  VOID
+}
+
+model Supplier {
+  id             String               @id @default(cuid())
+  restaurantId   String
+  restaurant     Restaurant           @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  name           String
+  contactPerson  String?
+  phone          String?
+  email          String?
+  address        String?
+  taxInfo        String?
+  paymentTerms   String?
+  notes          String?
+  isActive       Boolean              @default(true)
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  items          InventoryItem[]      @relation("PreferredSupplier")
+  purchaseOrders PurchaseOrder[]
+  invoices       SupplierInvoice[]
+  creditNotes    SupplierCreditNote[]
+
+  @@unique([restaurantId, name])
+  @@index([restaurantId, isActive])
+  @@map("suppliers")
+}
+
+model InventoryItem {
+  id                  String              @id @default(cuid())
+  restaurantId        String
+  restaurant          Restaurant          @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  code                String
+  name                String
+  itemType            InventoryItemType   @default(INGREDIENT)
+  category            String              @default("General")
+  purchaseUnit        String              @default("KG") // KG G L ML PIECE PACK BOTTLE CARTON
+  consumptionUnit     String              @default("G")
+  conversionFactor    Decimal             @default(1000) @db.Decimal(14, 4) // consumption units per 1 purchase unit (when not fixed-dimension)
+  minStock            Decimal             @default(0) @db.Decimal(14, 3) // in consumption unit
+  reorderQuantity     Decimal             @default(0) @db.Decimal(14, 3) // in purchase unit
+  averageCost         Decimal             @default(0) @db.Decimal(14, 4) // per consumption unit, weighted
+  lastPurchaseCost    Decimal?            @db.Decimal(14, 4) // per purchase unit
+  preferredSupplierId String?
+  preferredSupplier   Supplier?           @relation("PreferredSupplier", fields: [preferredSupplierId], references: [id], onDelete: SetNull)
+  expiryTracked       Boolean             @default(false)
+  isActive            Boolean             @default(true)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  batches             StockBatch[]
+  movements           StockMovement[]
+  recipeLines         RecipeLine[]
+  countLines          StockCountLine[]
+  wastage             WastageRecord[]
+  purchaseLines       PurchaseOrderLine[]
+
+  @@unique([restaurantId, code])
+  @@index([restaurantId, isActive, itemType])
+  @@map("inventory_items")
+}
+
+model StockBatch {
+  id                String          @id @default(cuid())
+  inventoryItemId   String
+  inventoryItem     InventoryItem   @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  batchCode         String
+  expiryDate        DateTime?
+  quantityReceived  Decimal         @db.Decimal(14, 3) // consumption unit
+  quantityRemaining Decimal         @db.Decimal(14, 3)
+  unitCost          Decimal         @default(0) @db.Decimal(14, 4) // per consumption unit
+  receivedAt        DateTime        @default(now())
+  movements         StockMovement[]
+
+  @@index([inventoryItemId, expiryDate])
+  @@map("stock_batches")
+}
+
+/// Append-only ledger (§15.3). Current stock = SUM(quantity). Never edit stock directly.
+model StockMovement {
+  id               String            @id @default(cuid())
+  restaurantId     String
+  restaurant       Restaurant        @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  inventoryItemId  String
+  inventoryItem    InventoryItem     @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  batchId          String?
+  batch            StockBatch?       @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  type             StockMovementType
+  quantity         Decimal           @db.Decimal(14, 3) // signed, consumption unit
+  unit             String // consumption unit snapshot
+  originalQuantity Decimal?          @db.Decimal(14, 3)
+  originalUnit     String?
+  unitCost         Decimal?          @db.Decimal(14, 4) // per consumption unit
+  totalCost        Decimal?          @db.Decimal(14, 2)
+  referenceType    String? // order | purchase_order | goods_receipt | stock_count | wastage | manual
+  referenceId      String?
+  orderItemId      String?
+  orderItem        OrderItem?        @relation(fields: [orderItemId], references: [id], onDelete: SetNull)
+  actorId          String?
+  reason           String?
+  idempotencyKey   String?           @unique
+  createdAt        DateTime          @default(now())
+
+  @@index([inventoryItemId, createdAt])
+  @@index([restaurantId, type, createdAt])
+  @@index([referenceType, referenceId])
+  @@map("stock_movements")
+}
+
+model Recipe {
+  id               String       @id @default(cuid())
+  restaurantId     String
+  restaurant       Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  menuItemId       String? // null = sub-recipe / prep recipe
+  menuItem         MenuItem?    @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  name             String
+  version          Int          @default(1)
+  yieldQuantity    Decimal      @default(1) @db.Decimal(14, 3) // servings per batch
+  yieldUnit        String       @default("serving")
+  prepInstructions String?
+  prepTimeMinutes  Int?
+  packagingCost    Decimal      @default(0) @db.Decimal(12, 2) // per batch
+  isActive         Boolean      @default(true) // active version for its menu item
+  effectiveFrom    DateTime     @default(now())
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  lines            RecipeLine[]
+  usedInLines      RecipeLine[] @relation("SubRecipe")
+
+  @@index([restaurantId, menuItemId, isActive])
+  @@map("recipes")
+}
+
+model RecipeLine {
+  id               String         @id @default(cuid())
+  recipeId         String
+  recipe           Recipe         @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  inventoryItemId  String?
+  inventoryItem    InventoryItem? @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  subRecipeId      String?
+  subRecipe        Recipe?        @relation("SubRecipe", fields: [subRecipeId], references: [id], onDelete: Restrict)
+  quantity         Decimal        @db.Decimal(14, 3) // per batch; sub-recipe = servings of sub output
+  unit             String         @default("G")
+  appliesToVariant String? // portion name rule (§16.3); null = base
+  appliesToAddOn   String? // add-on name rule; null = base
+  sortOrder        Int            @default(0)
+
+  @@index([recipeId, sortOrder])
+  @@map("recipe_lines")
+}
+
+model StockCount {
+  id           String           @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant       @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  status       StockCountStatus @default(DRAFT)
+  notes        String?
+  createdById  String?
+  approvedById String?
+  approvedAt   DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  lines        StockCountLine[]
+
+  @@index([restaurantId, status, createdAt])
+  @@map("stock_counts")
+}
+
+model StockCountLine {
+  id              String        @id @default(cuid())
+  stockCountId    String
+  stockCount      StockCount    @relation(fields: [stockCountId], references: [id], onDelete: Cascade)
+  inventoryItemId String
+  inventoryItem   InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  expectedQty     Decimal       @db.Decimal(14, 3)
+  countedQty      Decimal?      @db.Decimal(14, 3)
+
+  @@unique([stockCountId, inventoryItemId])
+  @@map("stock_count_lines")
+}
+
+model WastageRecord {
+  id              String        @id @default(cuid())
+  restaurantId    String
+  restaurant      Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  inventoryItemId String
+  inventoryItem   InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  quantity        Decimal       @db.Decimal(14, 3) // consumption unit
+  unit            String
+  reason          WastageReason @default(OTHER)
+  estimatedCost   Decimal       @default(0) @db.Decimal(14, 2)
+  status          WastageStatus @default(RECORDED)
+  imagePath       String?
+  notes           String?
+  actorId         String?
+  approvedById    String?
+  createdAt       DateTime      @default(now())
+
+  @@index([restaurantId, status, createdAt])
+  @@map("wastage_records")
+}
+
+model PurchaseOrder {
+  id           String              @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant          @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  number       String              @unique
+  supplierId   String
+  supplier     Supplier            @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  status       PurchaseOrderStatus @default(DRAFT)
+  expectedDate DateTime?
+  notes        String?
+  createdById  String?
+  approvedById String?
+  approvedAt   DateTime?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  lines        PurchaseOrderLine[]
+  receipts     GoodsReceipt[]
+  invoices     SupplierInvoice[]
+
+  @@index([restaurantId, status, createdAt])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderLine {
+  id               String             @id @default(cuid())
+  purchaseOrderId  String
+  purchaseOrder    PurchaseOrder      @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  inventoryItemId  String
+  inventoryItem    InventoryItem      @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  quantity         Decimal            @db.Decimal(14, 3) // purchase unit
+  unit             String
+  expectedUnitCost Decimal            @default(0) @db.Decimal(14, 2) // per purchase unit
+  receivedQuantity Decimal            @default(0) @db.Decimal(14, 3) // accepted, purchase unit
+  receiptLines     GoodsReceiptLine[]
+
+  @@index([purchaseOrderId])
+  @@map("purchase_order_lines")
+}
+
+model GoodsReceipt {
+  id              String             @id @default(cuid())
+  purchaseOrderId String
+  purchaseOrder   PurchaseOrder      @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  receivedById    String?
+  notes           String?
+  createdAt       DateTime           @default(now())
+  lines           GoodsReceiptLine[]
+  invoices        SupplierInvoice[]
+
+  @@index([purchaseOrderId, createdAt])
+  @@map("goods_receipts")
+}
+
+model GoodsReceiptLine {
+  id                  String            @id @default(cuid())
+  goodsReceiptId      String
+  goodsReceipt        GoodsReceipt      @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
+  purchaseOrderLineId String
+  purchaseOrderLine   PurchaseOrderLine @relation(fields: [purchaseOrderLineId], references: [id], onDelete: Restrict)
+  acceptedQuantity    Decimal           @default(0) @db.Decimal(14, 3) // purchase unit
+  damagedQuantity     Decimal           @default(0) @db.Decimal(14, 3)
+  shortQuantity       Decimal           @default(0) @db.Decimal(14, 3)
+  unitCost            Decimal           @default(0) @db.Decimal(14, 2) // actual, per purchase unit
+  batchCode           String?
+  expiryDate          DateTime?
+
+  @@index([goodsReceiptId])
+  @@map("goods_receipt_lines")
+}
+
+/// Accounting note (§17.4): purchases capitalise into inventory; COGS hits P&L on
+/// consumption movements. An invoice is a payable, not also an expense (Phase 9).
+model SupplierInvoice {
+  id              String                @id @default(cuid())
+  restaurantId    String
+  restaurant      Restaurant            @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  supplierId      String
+  supplier        Supplier              @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  purchaseOrderId String?
+  purchaseOrder   PurchaseOrder?        @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  goodsReceiptId  String?
+  goodsReceipt    GoodsReceipt?         @relation(fields: [goodsReceiptId], references: [id], onDelete: SetNull)
+  invoiceNumber   String
+  invoiceDate     DateTime              @default(now())
+  dueDate         DateTime?
+  amount          Decimal               @db.Decimal(14, 2) // incl. tax
+  taxAmount       Decimal               @default(0) @db.Decimal(14, 2)
+  status          SupplierInvoiceStatus @default(UNPAID)
+  notes           String?
+  createdAt       DateTime              @default(now())
+  payments        SupplierPayment[]
+  creditNotes     SupplierCreditNote[]
+
+  @@unique([supplierId, invoiceNumber])
+  @@index([restaurantId, status, dueDate])
+  @@map("supplier_invoices")
+}
+
+model SupplierPayment {
+  id        String          @id @default(cuid())
+  invoiceId String
+  invoice   SupplierInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  amount    Decimal         @db.Decimal(14, 2)
+  method    String          @default("BANK")
+  reference String?
+  actorId   String?
+  createdAt DateTime        @default(now())
+
+  @@index([invoiceId, createdAt])
+  @@map("supplier_payments")
+}
+
+model SupplierCreditNote {
+  id         String           @id @default(cuid())
+  supplierId String
+  supplier   Supplier         @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  invoiceId  String?
+  invoice    SupplierInvoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  amount     Decimal          @db.Decimal(14, 2)
+  reason     String?
+  actorId    String?
+  createdAt  DateTime         @default(now())
+
+  @@index([supplierId, createdAt])
+  @@map("supplier_credit_notes")
 }

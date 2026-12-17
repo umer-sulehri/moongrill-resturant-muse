@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/db/prisma';
 import { getServiceSettings, type Actor } from '@/server/orders';
+import { deductOrderStock } from '@/server/inventory';
 import {
   allItemsReady, canKitchenTransition, compareTickets, delayLevel, deriveTicketStatus,
   elapsedMinutes, expectedPrepMinutes, groupByStation, slugifyStation, type KitchenStatusKey,
@@ -117,6 +118,7 @@ async function syncTicketAndOrder(ticketId: string, actor: Actor) {
         toStatus: to!, actorId: actor?.id ?? null, reason: 'Kitchen display sync' } });
     });
     await audit(actor?.id ?? null, `order.${to.toLowerCase()}`, order.id, { via: 'kitchen' });
+    await deductOrderStock(order.id, actor).catch(() => {}); // §16.3 PREPARING point
     if (to === 'READY') {
       const settings = await getServiceSettings(order.restaurantId);
       if (settings.kitchenNotifyOnReady) {

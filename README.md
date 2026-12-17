@@ -2,7 +2,7 @@
 
 Production-minded RMS per `project.md`: customer website (Grilli theme), admin dashboard,
 POS, kitchen, inventory, HR, finance — one PostgreSQL database, shared business logic.
-**Current status: Phase 5 (ordering + POS) complete** on `dev/phase-2-website-cms` (not merged to main).
+**Current status: Phase 7 (inventory, recipes & purchasing) complete** on `dev/phase-2-website-cms` (not merged to main).
 See `docs/phase-5-handoff.md` (earlier: `docs/phase-4-handoff.md`, `docs/phase-3-verification.md`, `docs/phase-2-handoff.md`, `docs/phase-1-plan.md`).
 
 ## Stack
@@ -60,6 +60,6 @@ no production credentials are required to run the app.
   e.g. `set -a; . ./.env.local; set +a; npm run db:migrate`.
 
 ## Phases
-1 Foundation ✅ · 2 Public website + CMS + menu ✅ · 3 Menu (advanced) · 4 Tables & reservations ·
-5 Ordering & POS · 6 Kitchen (KDS) · 7 Inventory & purchasing · 8 Employees & HR ·
+1 Foundation ✅ · 2 Public website + CMS + menu ✅ · 3 Menu (advanced) ✅ · 4 Tables & reservations ✅ ·
+5 Ordering & POS ✅ · 6 Kitchen (KDS) ✅ · 7 Inventory & purchasing ✅ · 8 Employees & HR ·
 9 Finance & reports · 10 Customers & loyalty · 11 Mobile (Expo) · 12 QA & production.

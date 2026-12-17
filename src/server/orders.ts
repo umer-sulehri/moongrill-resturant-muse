@@ -5,6 +5,8 @@ import { activePromotion, discountedPrice, itemAvailability, servicePrice, valid
 import { canTransition, computeTotals, couponDiscount, derivePaymentStatus, expectedCash, round2, serviceKey,
   type OrderServiceKey, type OrderStatusKey } from '@/lib/orders';
 
+import { deductOrderStock, reverseOrderStock, stockManagedShortages } from '@/server/inventory';
+
 export const cartLineSchema = z.object({
   menuItemId: z.string().min(1), quantity: z.number().int().min(1).max(50),
   variantId: z.string().optional().nullable(), addOnIds: z.array(z.string()).max(30).default([]),
@@ -63,7 +65,8 @@ async function buildLines(restaurantId: string, input: CheckoutInput, now: Date)
     prisma.promotion.findMany({ where: { restaurantId, isActive: true, code: null } }),
   ]);
   const byId = new Map(items.map((i) => [i.id, i]));
-  return input.lines.map((line) => {
+  const built = [];
+  for (const line of input.lines) {
     const item = byId.get(line.menuItemId);
     if (!item) throw new Error('A dish in your cart is no longer on the menu.');
     const avail = itemAvailability(item, now, svc);
@@ -86,12 +89,17 @@ async function buildLines(restaurantId: string, input: CheckoutInput, now: Date)
     const listUnit = round2(servicePrice(item, svc) + options.reduce((s, o) => s + o.priceDelta, 0));
     const promo = activePromotion(promos, item.id, now);
     const unitPrice = promo && !promo.code ? discountedPrice(listUnit, promo) : listUnit;
-    return { menuItemId: item.id, nameSnapshot: item.name, skuSnapshot: item.sku,
+    if (item.stockManaged) {
+      const shortages = await stockManagedShortages(item.id, line.quantity);
+      if (shortages.length) throw new Error(`${item.name} is sold out (insufficient stock: ${shortages.join(', ')}).`);
+    }
+    built.push({ menuItemId: item.id, nameSnapshot: item.name, skuSnapshot: item.sku,
       categorySnapshot: item.category.name, kitchenStationSnapshot: item.kitchenStation,
       kitchenStationId: item.kitchenStationId, prepTimeSnapshot: item.prepTimeMinutes,
       unitPrice, listUnitPrice: listUnit, quantity: line.quantity,
-      lineTotal: round2(unitPrice * line.quantity), notes: line.notes ?? null, options };
-  });
+      lineTotal: round2(unitPrice * line.quantity), notes: line.notes ?? null, options });
+  }
+  return built;
 }
 
 /** Quote without persisting — checkout page shows the same totals the server will charge. */
@@ -198,6 +206,7 @@ export async function createOrder(raw: unknown, actor: Actor = null) {
       }, include: orderInclude });
   });
   await audit(actor?.id ?? null, 'order.create', order.id, { number: order.number, channel: input.channel });
+  await deductOrderStock(order.id, actor).catch(() => {}); // §16.3, idempotent
   if (order.tableId && status !== 'DRAFT')
     await prisma.diningTable.updateMany({ where: { id: order.tableId, status: { in: ['AVAILABLE', 'RESERVED', 'SEATED', 'WAITING_ORDER'] } },
       data: { status: 'ORDERING' } }).catch(() => {});
@@ -232,6 +241,8 @@ export async function transitionOrder(orderId: string, to: OrderStatusKey, actor
     return o;
   });
   await audit(actor?.id ?? null, `order.${to.toLowerCase()}`, orderId, { reason });
+  if (to === 'CANCELLED') await reverseOrderStock(orderId, actor).catch(() => {});
+  else await deductOrderStock(orderId, actor).catch(() => {});
   return updated;
 }
 
