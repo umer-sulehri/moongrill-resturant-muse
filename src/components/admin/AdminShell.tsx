@@ -9,8 +9,8 @@ const NAV: { label: string; href?: string; permission: string }[] = [
   { label: 'Website CMS', href: '/admin/website', permission: 'website.view' },
   { label: 'Homepage Content', href: '/admin/website/content', permission: 'website.view' },
   { label: 'Menu', href: '/admin/menu', permission: 'menu.view' },
-  { label: 'Orders', permission: 'orders.view' },
-  { label: 'POS', permission: 'pos.view' },
+  { label: 'Orders', href: '/admin/orders', permission: 'orders.view' },
+  { label: 'POS', href: '/admin/pos', permission: 'pos.view' },
   { label: 'Kitchen', permission: 'kitchen.view' },
   { label: 'Tables', href: '/admin/tables', permission: 'tables.view' },
   { label: 'Reservations', href: '/admin/reservations', permission: 'reservations.view' },
@@ -20,7 +20,7 @@ const NAV: { label: string; href?: string; permission: string }[] = [
   { label: 'Finance', permission: 'finance.view' },
   { label: 'Customers', permission: 'customers.view' },
   { label: 'Reports', permission: 'reports.view' },
-  { label: 'Settings', permission: 'settings.manage' },
+  { label: 'Settings', href: '/admin/settings', permission: 'settings.manage' },
 ];
 
 export default function AdminShell({ userName, roles, permissions, children }: { userName: string; roles: string[]; permissions: string[]; children: React.ReactNode }) {

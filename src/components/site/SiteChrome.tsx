@@ -4,6 +4,7 @@ import { DAY_NAMES, formatTime } from '@/lib/format';
 import type { SiteData } from '@/server/cms';
 import MobileNav from './MobileNav';
 import NewsletterForm from './NewsletterForm';
+import CartLink from './CartLink';
 
 const NAV = [
   { label: 'Home', href: '/' }, { label: 'Menu', href: '/menu' },
@@ -41,9 +42,10 @@ export function SiteHeader({ data }: { data: SiteData }) {
           </Link>
           <nav className="hidden items-center gap-8 lg:flex" aria-label="Main">
             {NAV.map((n) => <Link key={n.href} href={n.href} className="text-sm uppercase tracking-widest hover:text-gold transition">{n.label}</Link>)}
+            <CartLink />
             <Link href="/reservation" className="rounded-sm bg-gold px-5 py-2.5 text-sm font-semibold uppercase tracking-widest text-black hover:bg-gold-dark transition">Find a Table</Link>
           </nav>
-          <MobileNav items={[...NAV, { label: 'Find a Table', href: '/reservation' }]} />
+          <span className="flex items-center gap-4 lg:hidden"><CartLink /><MobileNav items={[...NAV, { label: 'Find a Table', href: '/reservation' }]} /></span>
         </div>
       </div>
     </header>

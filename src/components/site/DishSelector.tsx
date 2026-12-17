@@ -2,20 +2,24 @@
 import { useMemo, useState } from 'react';
 import { formatPrice } from '@/lib/format';
 import { validateAddOnSelection } from '@/lib/menu';
+import { addToCart } from '@/lib/cart';
+import { useRouter } from 'next/navigation';
 
 type Variant = { id: string; name: string; priceDelta: number; isDefault: boolean };
 type Group = { id: string; name: string; minSelect: number; maxSelect: number; isRequired: boolean;
   addOns: { id: string; name: string; priceDelta: number }[] };
 
-/** Portion + add-on selection with exact total (§6.3). Cart persistence arrives Phase 5. */
-export default function DishSelector({ basePrice, currency, variants, groups, available, reason }: {
-  basePrice: number; currency: string; variants: Variant[]; groups: Group[];
+/** Portion + add-on selection with exact total and add-to-cart (§6.3–§6.4). */
+export default function DishSelector({ basePrice, currency, variants, groups, available, reason, menuItemId, dishName, imagePath }: {
+  basePrice: number; currency: string; variants: Variant[]; groups: Group[]; menuItemId: string; dishName: string; imagePath?: string | null;
   available: boolean; reason: string | null;
 }) {
   const [variantId, setVariantId] = useState(variants.find((v) => v.isDefault)?.id ?? variants[0]?.id ?? '');
   const [selected, setSelected] = useState<Record<string, string[]>>({});
   const [qty, setQty] = useState(1);
   const [notes, setNotes] = useState('');
+  const [added, setAdded] = useState(false);
+  const router = useRouter();
   const errors = groups.map((g) => validateAddOnSelection(g, (selected[g.id] ?? []).length)).filter(Boolean) as string[];
   const total = useMemo(() => {
     const v = variants.find((x) => x.id === variantId);
@@ -82,11 +86,29 @@ export default function DishSelector({ basePrice, currency, variants, groups, av
       </div>
       {errors.length > 0 && <ul className="rounded-sm border border-amber-700/60 bg-amber-950/40 px-4 py-3 text-sm text-amber-200">{errors.map((e) => <li key={e}>{e}</li>)}</ul>}
       {!available && reason && <p className="rounded-sm border border-red-900/60 bg-red-950/40 px-4 py-3 text-sm text-red-200">{reason}</p>}
-      <p className="text-sm text-quick-silver">
-        {available
-          ? 'Online ordering opens in a later phase — call us to order this dish today and mention your selections above.'
-          : 'This dish is visible for browsing but cannot be ordered right now.'}
-      </p>
+      {available ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" disabled={errors.length > 0}
+            onClick={() => {
+              const addOnIds = groups.flatMap((g) => selected[g.id] ?? []);
+              addToCart({ menuItemId, name: dishName, imagePath, quantity: qty,
+                variantId: variantId || null, variantName: variants.find((v) => v.id === variantId)?.name ?? null,
+                addOnIds, addOnNames: groups.flatMap((g) => g.addOns.filter((a) => (selected[g.id] ?? []).includes(a.id)).map((a) => a.name)),
+                notes: notes || undefined, unitEstimate: qty ? total / qty : total });
+              setAdded(true);
+            }}
+            className="rounded-sm bg-gold px-6 py-3 text-sm font-semibold uppercase tracking-widest text-black transition hover:bg-gold-dark disabled:cursor-not-allowed disabled:opacity-40">
+            Add to cart
+          </button>
+          {added && <>
+            <span className="text-sm text-emerald-300">Added ✓</span>
+            <button type="button" onClick={() => router.push('/cart')} className="rounded-sm border border-gold px-5 py-3 text-sm uppercase tracking-widest text-gold hover:bg-gold hover:text-black">View cart</button>
+            <button type="button" onClick={() => router.push('/checkout')} className="text-sm uppercase tracking-widest text-gold hover:underline">Checkout →</button>
+          </>}
+        </div>
+      ) : (
+        <p className="text-sm text-quick-silver">This dish is visible for browsing but cannot be ordered right now.</p>
+      )}
     </div>
   );
 }

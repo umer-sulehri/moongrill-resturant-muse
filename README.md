@@ -2,8 +2,8 @@
 
 Production-minded RMS per `project.md`: customer website (Grilli theme), admin dashboard,
 POS, kitchen, inventory, HR, finance — one PostgreSQL database, shared business logic.
-**Current status: Phase 2 (Grilli public website + CMS + menu) complete** on `dev/phase-2-website-cms`.
-See `docs/phase-2-handoff.md` (Phase 1: `docs/phase-1-plan.md`).
+**Current status: Phase 5 (ordering + POS) complete** on `dev/phase-2-website-cms` (not merged to main).
+See `docs/phase-5-handoff.md` (earlier: `docs/phase-4-handoff.md`, `docs/phase-3-verification.md`, `docs/phase-2-handoff.md`, `docs/phase-1-plan.md`).
 
 ## Stack
 Next.js (App Router) + TypeScript strict + Tailwind CSS · Prisma ORM · PostgreSQL ·

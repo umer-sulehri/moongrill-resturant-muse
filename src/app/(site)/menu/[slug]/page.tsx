@@ -55,7 +55,7 @@ export default async function DishPage({ params }: { params: Promise<{ slug: str
             {item.prepTimeMinutes != null && <div><dt className="inline text-gold">Preparation: </dt><dd className="inline text-quick-silver">~{item.prepTimeMinutes} minutes</dd></div>}
             <div><dt className="inline text-gold">Available for: </dt><dd className="inline text-quick-silver">{item.availability.services.join(', ') || '—'}</dd></div>
           </dl>
-          <DishSelector
+          <DishSelector menuItemId={item.id} dishName={item.name} imagePath={item.imagePath}
             basePrice={base} currency={currency}
             variants={item.variants.map((v) => ({ id: v.id, name: v.name, priceDelta: Number(v.priceDelta), isDefault: v.isDefault }))}
             groups={item.addOnGroups.map((g) => ({ id: g.id, name: g.name, minSelect: g.minSelect, maxSelect: g.maxSelect, isRequired: g.isRequired,
