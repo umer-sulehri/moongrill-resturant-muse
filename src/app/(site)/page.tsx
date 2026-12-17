@@ -5,6 +5,7 @@ import MenuItemCard from '@/components/site/MenuItemCard';
 import NewsletterForm from '@/components/site/NewsletterForm';
 import { formatPrice } from '@/lib/format';
 import { getSiteData } from '@/server/cms';
+import { selectedBranchCookie } from '@/server/branch-cookie';
 
 function SectionHeading({ sub, title }: { sub?: string | null; title: string }) {
   return (
@@ -17,7 +18,7 @@ function SectionHeading({ sub, title }: { sub?: string | null; title: string }) 
 }
 
 export default async function HomePage() {
-  const data = await getSiteData();
+  const data = await getSiteData(await selectedBranchCookie());
   if (!data) return null;
   const { settings: s, sections, categories, featuredItems, testimonials, gallery, events, promotions } = data;
   const about = sections.find((x) => x.type === 'ABOUT');

@@ -6,6 +6,9 @@ import { addToCart } from '@/lib/cart';
 import { formatPrice } from '@/lib/format';
 
 type OrderData = { number: string; status: string; paymentStatus: string; service: string;
+  paymentVerificationStatus?: string; paymentMethodChoice?: string | null;
+  branch?: { name: string; address: string | null; phone: string | null } | null;
+  estimatedReadyAt?: string | null;
   grandTotal: number; pickupAt: string | null; table: string | null; createdAt: string;
   items: { menuItemId: string | null; name: string; quantity: number; lineTotal: number; notes: string | null; options: string[] }[] };
 const pretty = (s: string) => s.toLowerCase().replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
@@ -39,15 +42,27 @@ export default function OrderTracking({ number, phone, placed, currency }: {
   if (!order) return <p className="text-quick-silver">Loading your order…</p>;
   return (
     <div className="max-w-2xl rounded-md border border-white/10 bg-eerie-1 p-8">
-      {placed && <p className="mb-4 rounded-sm border border-emerald-800/60 bg-emerald-950/40 px-4 py-3 text-emerald-200">
-        Thank you — your order is placed. Keep this reference: <strong>{order.number}</strong></p>}
+      {placed && (
+        <div className="mb-6 text-center" role="status">
+          <div className="mg-check mx-auto flex h-20 w-20 items-center justify-center rounded-full border-2 border-gold text-4xl text-gold" aria-hidden="true">✓</div>
+          <p className="font-display mt-4 text-3xl">Thank you!</p>
+          <p className="mt-1 text-quick-silver">Your order is placed{order.branch ? <> at <strong className="text-gold">{order.branch.name}</strong></> : ''}.
+            Keep this reference: <strong className="text-white">{order.number}</strong></p>
+          <style>{`@keyframes mg-pop { 0% { transform: scale(.4); opacity: 0 } 60% { transform: scale(1.15) } 100% { transform: scale(1); opacity: 1 } }
+            .mg-check { animation: mg-pop .7s ease-out both }
+            @media (prefers-reduced-motion: reduce) { .mg-check { animation: none } }`}</style>
+        </div>)}
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 className="font-display text-3xl">Order {order.number}</h2>
         <span className="rounded-sm bg-gold px-3 py-1 text-xs font-semibold uppercase tracking-wider text-black">{pretty(order.status)}</span>
       </div>
       <dl className="mt-5 grid gap-2 text-sm sm:grid-cols-2">
         <div><dt className="text-gold">Service</dt><dd>{pretty(order.service)}{order.table ? ` · Table ${order.table}` : ''}</dd></div>
-        <div><dt className="text-gold">Payment</dt><dd>{pretty(order.paymentStatus)} — pay at the restaurant / on delivery</dd></div>
+        <div><dt className="text-gold">Payment</dt><dd>{order.paymentMethodChoice ? `${pretty(order.paymentMethodChoice)} · ` : ''}
+          {order.paymentVerificationStatus && order.paymentVerificationStatus !== 'UNPAID'
+            ? pretty(order.paymentVerificationStatus) : pretty(order.paymentStatus)}</dd></div>
+        {order.branch && <div><dt className="text-gold">Branch</dt><dd>{order.branch.name}{order.branch.address ? ` — ${order.branch.address}` : ''}</dd></div>}
+        {order.estimatedReadyAt && <div><dt className="text-gold">Estimated ready</dt><dd>{new Date(order.estimatedReadyAt).toLocaleString()}</dd></div>}
         {order.pickupAt && <div><dt className="text-gold">Pickup time</dt><dd>{new Date(order.pickupAt).toLocaleString()}</dd></div>}
         <div><dt className="text-gold">Placed</dt><dd>{new Date(order.createdAt).toLocaleString()}</dd></div>
       </dl>

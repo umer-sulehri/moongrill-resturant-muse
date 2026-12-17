@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { SiteFooter, SiteHeader } from '@/components/site/SiteChrome';
 import { getSiteData } from '@/server/cms';
+import { listPublicBranches } from '@/server/branches';
+import BranchSelector from '@/components/site/BranchSelector';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,9 +27,13 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <p>Moon Grill is being set up. Please run the database seed, then reload.</p>
     </main>;
   }
+  const branches = await listPublicBranches(data.restaurant.id).catch(() => []);
+  const publicBranches = branches.map((b) => ({ id: b.id, name: b.name, city: b.city, address: b.address,
+    phone: b.phone, latitude: b.latitude, longitude: b.longitude, status: b.status }));
   return (
     <div className="flex min-h-screen flex-col" style={{ ['--color-gold' as string]: data.settings.primaryColor }}>
-      <SiteHeader data={data} />
+      <BranchSelector branches={publicBranches} variant="modal" />
+      <SiteHeader data={data} branches={publicBranches} />
       <main className="flex-1">{children}</main>
       <SiteFooter data={data} />
     </div>

@@ -9,6 +9,7 @@ const NAV: { label: string; href?: string; permission: string }[] = [
   { label: 'Website CMS', href: '/admin/website', permission: 'website.view' },
   { label: 'Homepage Content', href: '/admin/website/content', permission: 'website.view' },
   { label: 'Menu', href: '/admin/menu', permission: 'menu.view' },
+  { label: 'Branches', href: '/admin/branches', permission: 'branches.view' },
   { label: 'Orders', href: '/admin/orders', permission: 'orders.view' },
   { label: 'POS', href: '/admin/pos', permission: 'pos.view' },
   { label: 'Kitchen', href: '/admin/kitchen', permission: 'kitchen.view' },

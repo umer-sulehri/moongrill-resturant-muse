@@ -4,6 +4,7 @@ import EntityManager, { FieldInput, Flash, type FieldDef, type Row } from '@/com
 import { getCurrentUser, hasPermission } from '@/lib/auth/session';
 import { prisma } from '@/lib/db/prisma';
 import { formatPrice } from '@/lib/format';
+import BranchMenuSection from '@/components/admin/BranchMenuSection';
 
 const BACK = '/admin/menu';
 const categoryFields = (parents: { id: string; name: string }[]): FieldDef[] => [
@@ -127,7 +128,7 @@ function ItemForm({ item, categories, stations, currency }: { item?: ItemRow; ca
   );
 }
 
-export default async function AdminMenuPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
+export default async function AdminMenuPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string; branch?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect('/login?next=/admin/menu');
   if (!hasPermission(user, 'menu.view')) {
@@ -204,6 +205,7 @@ export default async function AdminMenuPage({ searchParams }: { searchParams: Pr
             </details>
           ) : <p className="mt-4 text-sm text-neutral-500">Add a category above before creating dishes.</p>}
         </section>
+        <BranchMenuSection user={user} branchId={(await searchParams).branch} currency={currency} />
         <EntityManager title="Promotions" entity="promotion" backTo={BACK} fields={PROMOTION} rows={plain(promotions)}
           summary={(r) => `${r.name}${r.code ? ` (${r.code})` : ''} ${r.isActive ? '' : '(inactive)'}`} />
       </div>

@@ -5,12 +5,13 @@ import DishSelector from '@/components/site/DishSelector';
 import { formatPrice } from '@/lib/format';
 import { activePromotion, discountedPrice } from '@/lib/menu';
 import { getMenuItem } from '@/server/cms';
+import { selectedBranchCookie } from '@/server/branch-cookie';
 
 export default async function DishPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const data = await getMenuItem(slug);
+  const data = await getMenuItem(slug, await selectedBranchCookie());
   if (!data) notFound();
-  const { item, promotions, currency } = data;
+  const { item, promotions, currency, branch } = data;
   const promo = activePromotion(promotions, item.id);
   const base = discountedPrice(Number(item.price), promo);
   const gallery = item.images.length ? item.images : item.imagePath ? [{ id: 'primary', imagePath: item.imagePath, altText: item.name }] : [];
@@ -26,7 +27,7 @@ export default async function DishPage({ params }: { params: Promise<{ slug: str
           </div>
           {gallery.length > 1 && (
             <div className="mt-4 grid grid-cols-4 gap-3">
-              {gallery.map((g) => (
+              {gallery.map((g: { id: string; imagePath: string; altText: string | null }) => (
                 <div key={g.id} className="relative aspect-square overflow-hidden rounded-sm border border-white/10">
                   <Image src={g.imagePath} alt={g.altText ?? item.name} fill sizes="25vw" className="object-cover" />
                 </div>
@@ -35,7 +36,7 @@ export default async function DishPage({ params }: { params: Promise<{ slug: str
           )}
         </div>
         <div>
-          <p className="text-xs uppercase tracking-[0.4em] text-gold">{item.category.name}</p>
+          <p className="text-xs uppercase tracking-[0.4em] text-gold">{item.category.name}{branch ? ` · ${branch.name}` : ''}</p>
           <h1 className="font-display mt-3 text-5xl">{item.name}</h1>
           <p className="mt-4 flex items-baseline gap-3">
             <span className="font-display text-3xl text-gold">{formatPrice(base, currency)}</span>
@@ -57,8 +58,8 @@ export default async function DishPage({ params }: { params: Promise<{ slug: str
           </dl>
           <DishSelector menuItemId={item.id} dishName={item.name} imagePath={item.imagePath}
             basePrice={base} currency={currency}
-            variants={item.variants.map((v) => ({ id: v.id, name: v.name, priceDelta: Number(v.priceDelta), isDefault: v.isDefault }))}
-            groups={item.addOnGroups.map((g) => ({ id: g.id, name: g.name, minSelect: g.minSelect, maxSelect: g.maxSelect, isRequired: g.isRequired,
+            variants={item.variants.map((v: { id: string; name: string; priceDelta: unknown; isDefault: boolean }) => ({ id: v.id, name: v.name, priceDelta: Number(v.priceDelta), isDefault: v.isDefault }))}
+            groups={item.addOnGroups.map((g: { id: string; name: string; minSelect: number; maxSelect: number; isRequired: boolean; addOns: { id: string; name: string; priceDelta: unknown }[] }) => ({ id: g.id, name: g.name, minSelect: g.minSelect, maxSelect: g.maxSelect, isRequired: g.isRequired,
               addOns: g.addOns.map((a) => ({ id: a.id, name: a.name, priceDelta: Number(a.priceDelta) })) }))}
             available={item.availability.available} reason={item.availability.reason}
           />

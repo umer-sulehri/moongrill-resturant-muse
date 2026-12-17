@@ -8,6 +8,9 @@ import { prisma } from '@/lib/db/prisma';
 import { formatPrice } from '@/lib/format';
 import { nextStatuses } from '@/lib/orders';
 import { orderInclude } from '@/server/orders';
+import { orderInternalNotes, receiptReview } from '@/app/admin/branch-actions';
+import { branchScope } from '@/server/branches';
+import LiveRefresh from '@/components/admin/LiveRefresh';
 
 const inputCls = 'w-full rounded border border-neutral-300 px-3 py-2 text-sm';
 const btn = 'rounded bg-neutral-900 px-4 py-2 text-sm text-white disabled:opacity-40';
@@ -27,6 +30,11 @@ export default async function AdminOrderDetail({ params, searchParams }: {
   const sp = await searchParams;
   const order = await prisma.order.findFirst({ where: { id, restaurantId: user.restaurantId }, include: orderInclude });
   if (!order) notFound();
+  const scope = await branchScope(user);
+  if (scope && (!order.branchId || !scope.includes(order.branchId)))
+    return <p>This order belongs to a branch you do not have access to.</p>;
+  const staff = await prisma.user.findMany({ where: { restaurantId: user.restaurantId, status: 'ACTIVE' },
+    select: { id: true, firstName: true, lastName: true }, orderBy: { firstName: 'asc' } });
   const [restaurant, tables, menuItems, openOrders] = await Promise.all([
     prisma.restaurant.findUnique({ where: { id: user.restaurantId } }),
     prisma.diningTable.findMany({ where: { restaurantId: user.restaurantId, isActive: true }, orderBy: { number: 'asc' } }),
@@ -44,7 +52,7 @@ export default async function AdminOrderDetail({ params, searchParams }: {
     <div>
       <Link href="/admin/orders" className="text-sm text-blue-700 hover:underline">← All orders</Link>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Order {order.number}</h1>
+        <h1 className="text-2xl font-semibold">Order {order.number} <LiveRefresh /></h1>
         <div className="flex gap-2">
           <Link href={`/admin/orders/${order.id}/receipt`} className="rounded border border-neutral-300 bg-white px-4 py-2 text-sm">Receipt</Link>
           <form action={receiptReprint}><input type="hidden" name="id" value={order.id} />
@@ -156,7 +164,11 @@ export default async function AdminOrderDetail({ params, searchParams }: {
           <section className={card}>
             <h2 className="font-semibold">Details</h2>
             <dl className="mt-3 space-y-2 text-sm">
-              <div><dt className="text-neutral-500">Status</dt><dd className="font-medium">{pretty(order.status)} · {pretty(order.paymentStatus)}</dd></div>
+              <div><dt className="text-neutral-500">Status</dt><dd className="font-medium">{order.status === 'OUT_FOR_DELIVERY' ? 'dispatched' : pretty(order.status)} · {pretty(order.paymentStatus)}</dd></div>
+              <div><dt className="text-neutral-500">Branch</dt><dd>{order.branch?.name ?? '—'}</dd></div>
+              <div><dt className="text-neutral-500">Payment choice / verification</dt>
+                <dd>{order.paymentMethodChoice ? pretty(order.paymentMethodChoice) : '—'} · {pretty(order.paymentVerificationStatus)}</dd></div>
+              {order.estimatedReadyAt && <div><dt className="text-neutral-500">Estimated ready</dt><dd>{order.estimatedReadyAt.toLocaleString('en-GB')}</dd></div>}
               <div><dt className="text-neutral-500">Service / channel</dt><dd>{pretty(order.service)} · {pretty(order.channel)}</dd></div>
               <div><dt className="text-neutral-500">Customer</dt><dd>{order.customerName}<br />{order.customerPhone}{order.customerEmail ? <><br />{order.customerEmail}</> : null}</dd></div>
               {order.table && <div><dt className="text-neutral-500">Table</dt><dd>{order.table.number}</dd></div>}
@@ -206,6 +218,44 @@ export default async function AdminOrderDetail({ params, searchParams }: {
               )}
             </section>
           )}
+          {order.paymentReceipts.length > 0 && (
+            <section className={card}>
+              <h2 className="font-semibold">Payment receipts</h2>
+              <ul className="mt-3 space-y-3 text-sm">
+                {order.paymentReceipts.map((r) => (
+                  <li key={r.id} className="rounded border border-neutral-100 p-3">
+                    <p>{pretty(r.method)} · {r.amount != null ? formatPrice(r.amount, currency) : 'amount pending'}
+                      · <strong>{pretty(r.status)}</strong></p>
+                    {r.transactionReference && <p className="text-neutral-500">Ref: {r.transactionReference}</p>}
+                    <a className="text-blue-700 underline" href={`/api/v1/admin/receipts/${r.id}`} target="_blank" rel="noreferrer">
+                      View receipt ({r.fileName})</a>
+                    {canUpdate && r.status === 'PENDING_VERIFICATION' && (
+                      <form action={receiptReview} className="mt-2 flex flex-wrap gap-2">
+                        <input type="hidden" name="receiptId" value={r.id} />
+                        <input type="hidden" name="orderId" value={order.id} />
+                        <input name="notes" placeholder="Review notes" className="rounded border border-neutral-300 px-2 py-1 text-sm" />
+                        <button name="approve" value="1" className="rounded bg-emerald-700 px-3 py-1.5 text-sm text-white">Verify payment</button>
+                        <button name="approve" value="0" className="rounded border border-red-300 px-3 py-1.5 text-sm text-red-700">Reject</button>
+                      </form>)}
+                    {r.reviewNotes && <p className="mt-1 text-neutral-500">Review: {r.reviewNotes}</p>}
+                  </li>))}
+              </ul>
+            </section>)}
+          {canUpdate && (
+            <section className={card}>
+              <h2 className="font-semibold">Internal notes &amp; assignment</h2>
+              <form action={orderInternalNotes} className="mt-3 space-y-3">
+                <input type="hidden" name="orderId" value={order.id} />
+                <Field label="Assign staff">
+                  <select name="assignedStaffId" defaultValue={order.assignedStaffId ?? ''} className={inputCls}>
+                    <option value="">Unassigned</option>
+                    {staff.map((u) => <option key={u.id} value={u.id}>{u.firstName} {u.lastName}</option>)}
+                  </select></Field>
+                <Field label="Internal notes (staff only)">
+                  <textarea name="internalNotes" rows={3} defaultValue={order.internalNotes ?? ''} className={inputCls} /></Field>
+                <button className={btn}>Save notes / assignment</button>
+              </form>
+            </section>)}
           <section className={card}>
             <h2 className="font-semibold">History</h2>
             <ul className="mt-3 space-y-2 text-sm">

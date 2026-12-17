@@ -2,7 +2,8 @@
 import { useMemo, useState } from 'react';
 import { formatPrice } from '@/lib/format';
 import { validateAddOnSelection } from '@/lib/menu';
-import { addToCart } from '@/lib/cart';
+import { addToCart, cartBranchId, clearCart, setCartBranch } from '@/lib/cart';
+import { selectedBranchId } from './BranchSelector';
 import { useRouter } from 'next/navigation';
 
 type Variant = { id: string; name: string; priceDelta: number; isDefault: boolean };
@@ -91,6 +92,9 @@ export default function DishSelector({ basePrice, currency, variants, groups, av
           <button type="button" disabled={errors.length > 0}
             onClick={() => {
               const addOnIds = groups.flatMap((g) => selected[g.id] ?? []);
+              const branchId = selectedBranchId();
+              if (branchId && cartBranchId() && cartBranchId() !== branchId) clearCart();
+              if (branchId) setCartBranch(branchId);
               addToCart({ menuItemId, name: dishName, imagePath, quantity: qty,
                 variantId: variantId || null, variantName: variants.find((v) => v.id === variantId)?.name ?? null,
                 addOnIds, addOnNames: groups.flatMap((g) => g.addOns.filter((a) => (selected[g.id] ?? []).includes(a.id)).map((a) => a.name)),

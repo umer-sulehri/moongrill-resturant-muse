@@ -7,7 +7,7 @@ export const PERMISSIONS = [
   'recipes.view','recipes.manage','suppliers.view','suppliers.manage',
   'purchases.view','purchases.manage','employees.view','employees.manage','attendance.view','attendance.manage','leave.view','leave.manage','payroll.view','payroll.manage',
   'finance.view','finance.manage','customers.view','customers.manage',
-  'reports.view','settings.manage','users.manage','roles.manage',
+  'reports.view','branches.view','branches.manage','settings.manage','users.manage','roles.manage',
 ] as const;
 export type PermissionKey = (typeof PERMISSIONS)[number];
 
@@ -15,6 +15,7 @@ export const SYSTEM_ROLES: Record<string, { name: string; permissions: Permissio
   'super-admin': { name: 'Super Admin', permissions: 'ALL' },
   owner: { name: 'Owner', permissions: 'ALL' },
   'restaurant-manager': { name: 'Restaurant Manager', permissions: ['dashboard.view','website.view','menu.view','menu.manage','orders.view','orders.create','orders.update','orders.cancel','orders.apply_discount','pos.view','register.view','register.manage','kitchen.view','kitchen.manage','tables.view','tables.manage','reservations.view','reservations.manage','inventory.view','inventory.manage','inventory.adjust','recipes.view','recipes.manage','suppliers.view','suppliers.manage','purchases.view','purchases.manage','employees.view','attendance.view','leave.view','customers.view','reports.view'] },
+  'branch-manager': { name: 'Branch Manager', permissions: ['dashboard.view','menu.view','menu.manage','orders.view','orders.create','orders.update','orders.cancel','orders.apply_discount','pos.view','register.view','register.manage','kitchen.view','kitchen.manage','tables.view','tables.manage','reservations.view','reservations.manage','inventory.view','customers.view','reports.view','branches.view'] },
   cashier: { name: 'Cashier', permissions: ['dashboard.view','orders.view','orders.create','orders.update','orders.cancel','orders.apply_discount','pos.view','register.view','register.manage','tables.view','reservations.view'] },
   waiter: { name: 'Waiter', permissions: ['dashboard.view','orders.view','orders.create','tables.view','tables.manage','kitchen.view'] },
   chef: { name: 'Chef / Kitchen Staff', permissions: ['kitchen.view','kitchen.manage','menu.view','inventory.view','recipes.view'] },

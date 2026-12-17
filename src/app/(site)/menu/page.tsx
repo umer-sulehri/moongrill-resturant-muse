@@ -2,6 +2,7 @@ import Link from 'next/link';
 import MenuItemCard from '@/components/site/MenuItemCard';
 import type { ServiceType } from '@/lib/menu';
 import { getMenu, getRestaurant } from '@/server/cms';
+import { selectedBranchCookie } from '@/server/branch-cookie';
 
 export const metadata = { title: 'Menu — Moon Grill', description: 'Browse the Moon Grill menu: BBQ, biryani, mains, desserts and drinks.' };
 
@@ -11,9 +12,10 @@ export default async function MenuPage({ searchParams }: {
   const sp = await searchParams;
   const service = (['dine-in', 'pickup', 'delivery'] as const).includes(sp.service as ServiceType) ? sp.service as ServiceType : undefined;
   const maxPrice = sp.maxPrice && Number(sp.maxPrice) > 0 ? Number(sp.maxPrice) : undefined;
-  const [restaurant, { categories, items, promotions }] = await Promise.all([
+  const branchId = await selectedBranchCookie();
+  const [restaurant, { categories, items, promotions, branch }] = await Promise.all([
     getRestaurant(),
-    getMenu({ search: sp.q, categorySlug: sp.category, dietary: sp.dietary, maxPrice, availableOnly: sp.available === '1', service }),
+    getMenu({ search: sp.q, categorySlug: sp.category, dietary: sp.dietary, maxPrice, availableOnly: sp.available === '1', service, branchId }),
   ]);
   const currency = restaurant?.currency ?? 'PKR';
   const dietaryOptions = [...new Set(items.flatMap((i) => i.dietary))].sort();
@@ -33,7 +35,7 @@ export default async function MenuPage({ searchParams }: {
       <div className="text-center">
         <p className="text-xs uppercase tracking-[0.4em] text-gold">Special Selection</p>
         <h1 className="font-display mt-3 text-5xl">Our Menu</h1>
-        <p className="mx-auto mt-4 max-w-xl text-quick-silver">Charcoal grill, dum biryani and family favourites — prices in {currency}. Online ordering arrives in a later phase; call us to order today.</p>
+        <p className="mx-auto mt-4 max-w-xl text-quick-silver">{branch ? `Showing the ${branch.name} menu — prices in ${currency}.` : `Charcoal grill, dum biryani and family favourites — prices in ${currency}. Choose your branch for exact menu and prices.`}</p>
       </div>
 
       <form method="get" className="mx-auto mt-10 flex max-w-3xl flex-wrap items-end justify-center gap-3" role="search">

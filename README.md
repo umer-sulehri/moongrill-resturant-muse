@@ -63,3 +63,14 @@ no production credentials are required to run the app.
 1 Foundation ✅ · 2 Public website + CMS + menu ✅ · 3 Menu (advanced) ✅ · 4 Tables & reservations ✅ ·
 5 Ordering & POS ✅ · 6 Kitchen (KDS) ✅ · 7 Inventory & purchasing ✅ · 8 Employees & HR ·
 9 Finance & reports · 10 Customers & loyalty · 11 Mobile (Expo) · 12 QA & production.
+
+## Branch ordering (Customer Website Ordering Flow)
+
+Two seeded demo branches — **Moon Grill — Zafarwal** and **Moon Grill Family Restaurant —
+Jassar/Narowal** — with branch-specific menu, prices, hours, delivery zones and payment
+methods (COD / cash at restaurant / bank transfer / QR with receipt upload + staff
+verification). Manage everything in Admin → Branches and Admin → Menu → Branch menu;
+demo addresses/phones/prices/bank details **must be replaced with real ones before use**.
+Payment receipts are stored privately in `uploads-private/` (gitignored) and served only
+to authorized staff. Plan: `docs/branch-ordering-plan.md`, handoff:
+`docs/branch-ordering-handoff.md`.
