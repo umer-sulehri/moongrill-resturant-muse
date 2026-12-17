@@ -65,6 +65,10 @@ model Restaurant {
   leaveTypes            LeaveType[]
   holidays              Holiday[]
   payrollRuns           PayrollRun[]
+  expenseCategories     ExpenseCategory[]
+  financeAccounts       FinanceAccount[]
+  expenses              Expense[]
+  financeTransactions   FinanceTransaction[]
 
   @@map("restaurants")
 }
@@ -956,6 +960,7 @@ model Order {
   kitchenTickets       KitchenTicket[]
   payments             Payment[]
   history              OrderStatusHistory[]
+  financeTransactions  FinanceTransaction[]
 
   @@index([restaurantId, status, createdAt])
   @@index([restaurantId, service, createdAt])
@@ -1024,18 +1029,19 @@ model OrderStatusHistory {
 }
 
 model Payment {
-  id              String             @id @default(cuid())
-  orderId         String
-  order           Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  kind            PaymentKind        @default(PAYMENT)
-  method          PaymentMethod      @default(CASH)
-  amount          Decimal            @db.Decimal(12, 2)
-  reference       String?
-  reason          String?
-  actorId         String?
-  registerShiftId String?
-  registerShift   CashRegisterShift? @relation(fields: [registerShiftId], references: [id], onDelete: SetNull)
-  createdAt       DateTime           @default(now())
+  id                  String               @id @default(cuid())
+  orderId             String
+  order               Order                @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  kind                PaymentKind          @default(PAYMENT)
+  method              PaymentMethod        @default(CASH)
+  amount              Decimal              @db.Decimal(12, 2)
+  reference           String?
+  reason              String?
+  actorId             String?
+  registerShiftId     String?
+  registerShift       CashRegisterShift?   @relation(fields: [registerShiftId], references: [id], onDelete: SetNull)
+  createdAt           DateTime             @default(now())
+  financeTransactions FinanceTransaction[]
 
   @@index([orderId, createdAt])
   @@map("payments")
@@ -1218,6 +1224,7 @@ model Supplier {
   purchaseOrders PurchaseOrder[]
   invoices       SupplierInvoice[]
   creditNotes    SupplierCreditNote[]
+  expenses       Expense[]
 
   @@unique([restaurantId, name])
   @@index([restaurantId, isActive])
@@ -1470,25 +1477,26 @@ model GoodsReceiptLine {
 /// Accounting note (§17.4): purchases capitalise into inventory; COGS hits P&L on
 /// consumption movements. An invoice is a payable, not also an expense (Phase 9).
 model SupplierInvoice {
-  id              String                @id @default(cuid())
-  restaurantId    String
-  restaurant      Restaurant            @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  supplierId      String
-  supplier        Supplier              @relation(fields: [supplierId], references: [id], onDelete: Restrict)
-  purchaseOrderId String?
-  purchaseOrder   PurchaseOrder?        @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
-  goodsReceiptId  String?
-  goodsReceipt    GoodsReceipt?         @relation(fields: [goodsReceiptId], references: [id], onDelete: SetNull)
-  invoiceNumber   String
-  invoiceDate     DateTime              @default(now())
-  dueDate         DateTime?
-  amount          Decimal               @db.Decimal(14, 2) // incl. tax
-  taxAmount       Decimal               @default(0) @db.Decimal(14, 2)
-  status          SupplierInvoiceStatus @default(UNPAID)
-  notes           String?
-  createdAt       DateTime              @default(now())
-  payments        SupplierPayment[]
-  creditNotes     SupplierCreditNote[]
+  id                  String                @id @default(cuid())
+  restaurantId        String
+  restaurant          Restaurant            @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  supplierId          String
+  supplier            Supplier              @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  purchaseOrderId     String?
+  purchaseOrder       PurchaseOrder?        @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  goodsReceiptId      String?
+  goodsReceipt        GoodsReceipt?         @relation(fields: [goodsReceiptId], references: [id], onDelete: SetNull)
+  invoiceNumber       String
+  invoiceDate         DateTime              @default(now())
+  dueDate             DateTime?
+  amount              Decimal               @db.Decimal(14, 2) // incl. tax
+  taxAmount           Decimal               @default(0) @db.Decimal(14, 2)
+  status              SupplierInvoiceStatus @default(UNPAID)
+  notes               String?
+  createdAt           DateTime              @default(now())
+  payments            SupplierPayment[]
+  creditNotes         SupplierCreditNote[]
+  financeTransactions FinanceTransaction[]
 
   @@unique([supplierId, invoiceNumber])
   @@index([restaurantId, status, dueDate])
@@ -1773,18 +1781,19 @@ model SalaryAdvance {
 }
 
 model PayrollRun {
-  id           String        @id @default(cuid())
-  restaurantId String
-  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  periodStart  DateTime      @db.Date
-  periodEnd    DateTime      @db.Date
-  status       PayrollStatus @default(DRAFT)
-  approvedById String?
-  approvedAt   DateTime?
-  paidAt       DateTime?
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  lines        PayrollLine[]
+  id                  String               @id @default(cuid())
+  restaurantId        String
+  restaurant          Restaurant           @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  periodStart         DateTime             @db.Date
+  periodEnd           DateTime             @db.Date
+  status              PayrollStatus        @default(DRAFT)
+  approvedById        String?
+  approvedAt          DateTime?
+  paidAt              DateTime?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  lines               PayrollLine[]
+  financeTransactions FinanceTransaction[]
 
   @@unique([restaurantId, periodStart, periodEnd])
   @@map("payroll_runs")
@@ -1817,4 +1826,131 @@ model PayrollLine {
 
   @@unique([payrollRunId, employeeId])
   @@map("payroll_lines")
+}
+
+// ---------- Phase 9: Finance & Reports (project.md §18, §23) ----------
+enum FinanceAccountType {
+  CASH
+  BANK
+  OTHER
+}
+
+enum ExpenseStatus {
+  DRAFT
+  POSTED
+  VOIDED
+}
+
+enum FinanceTxnType {
+  INCOME
+  EXPENSE
+  TRANSFER_IN
+  TRANSFER_OUT
+  DEPOSIT
+  WITHDRAWAL
+  REVERSAL
+  ADJUSTMENT
+}
+
+model ExpenseCategory {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  name         String
+  description  String?
+  isActive     Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  expenses     Expense[]
+
+  @@unique([restaurantId, name])
+  @@map("expense_categories")
+}
+
+model FinanceAccount {
+  id             String               @id @default(cuid())
+  restaurantId   String
+  restaurant     Restaurant           @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  name           String
+  type           FinanceAccountType   @default(CASH)
+  openingBalance Decimal              @default(0) @db.Decimal(14, 2)
+  notes          String?
+  isActive       Boolean              @default(true)
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  transactions   FinanceTransaction[]
+  expenses       Expense[]
+
+  @@unique([restaurantId, name])
+  @@index([restaurantId, type, isActive])
+  @@map("finance_accounts")
+}
+
+model Expense {
+  id             String               @id @default(cuid())
+  restaurantId   String
+  restaurant     Restaurant           @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  categoryId     String
+  category       ExpenseCategory      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  accountId      String?
+  account        FinanceAccount?      @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  supplierId     String?
+  supplier       Supplier?            @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  title          String
+  amount         Decimal              @db.Decimal(14, 2) // incl. tax
+  taxAmount      Decimal              @default(0) @db.Decimal(14, 2)
+  date           DateTime             @default(now())
+  status         ExpenseStatus        @default(POSTED)
+  reference      String?
+  attachmentName String?
+  attachmentUrl  String?
+  notes          String?
+  createdById    String?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  transactions   FinanceTransaction[]
+
+  @@index([restaurantId, date, status])
+  @@index([categoryId, date])
+  @@map("expenses")
+}
+
+model FinanceTransaction {
+  id                String              @id @default(cuid())
+  restaurantId      String
+  restaurant        Restaurant          @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  accountId         String
+  account           FinanceAccount      @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  type              FinanceTxnType
+  amount            Decimal             @db.Decimal(14, 2) // signed: inflow positive, outflow negative
+  date              DateTime            @default(now())
+  category          String?
+  description       String
+  referenceType     String? // order_payment | supplier_payment | payroll_line | expense | transfer | manual
+  referenceId       String?
+  orderId           String?
+  order             Order?              @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  paymentId         String?
+  payment           Payment?            @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  supplierInvoiceId String?
+  supplierInvoice   SupplierInvoice?    @relation(fields: [supplierInvoiceId], references: [id], onDelete: SetNull)
+  payrollRunId      String?
+  payrollRun        PayrollRun?         @relation(fields: [payrollRunId], references: [id], onDelete: SetNull)
+  expenseId         String?
+  expense           Expense?            @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+  transferGroupId   String?
+  reversalOfId      String?             @unique
+  reversalOf        FinanceTransaction? @relation("TxnReversal", fields: [reversalOfId], references: [id], onDelete: Restrict)
+  reversedBy        FinanceTransaction? @relation("TxnReversal")
+  idempotencyKey    String?             @unique
+  attachmentName    String?
+  attachmentUrl     String?
+  notes             String?
+  actorId           String?
+  createdAt         DateTime            @default(now())
+
+  @@index([restaurantId, date, type])
+  @@index([accountId, date])
+  @@index([referenceType, referenceId])
+  @@map("finance_transactions")
 }

@@ -633,6 +633,7 @@ export async function recordSupplierPayment(invoiceId: string,
   const payment = await prisma.supplierPayment.create({ data: { invoiceId, amount: input.amount,
     method: input.method ?? 'BANK', reference: input.reference ?? null, actorId: actor!.id } });
   await refreshInvoiceStatus(invoiceId);
+  await import('@/server/finance').then((m) => m.syncSupplierPayment(payment.id, actor!.id)).catch(() => {});
   await audit(actor!.id, 'supplier_payment.create', invoiceId, { amount: input.amount });
   return payment;
 }

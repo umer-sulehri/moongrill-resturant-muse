@@ -22,9 +22,9 @@ const NAV: { label: string; href?: string; permission: string }[] = [
   { label: 'Attendance', href: '/admin/employees/attendance', permission: 'attendance.view' },
   { label: 'Leave', href: '/admin/employees/leave', permission: 'leave.view' },
   { label: 'Payroll', href: '/admin/employees/payroll', permission: 'payroll.view' },
-  { label: 'Finance', permission: 'finance.view' },
+  { label: 'Finance', href: '/admin/finance', permission: 'finance.view' },
   { label: 'Customers', permission: 'customers.view' },
-  { label: 'Reports', permission: 'reports.view' },
+  { label: 'Reports', href: '/admin/reports', permission: 'reports.view' },
   { label: 'Settings', href: '/admin/settings', permission: 'settings.manage' },
 ];
 

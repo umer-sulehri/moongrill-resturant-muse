@@ -313,6 +313,7 @@ export async function payPayrollLine(lineId: string, input: { paymentMethod: str
     data: { status: 'PAID', paymentMethod: input.paymentMethod, paymentReference: input.paymentReference ?? null, paidAt: new Date() } });
   const remaining = await prisma.payrollLine.count({ where: { payrollRunId: line.payrollRunId, status: { not: 'PAID' } } });
   if (remaining === 0) await prisma.payrollRun.update({ where: { id: line.payrollRunId }, data: { status: 'PAID', paidAt: new Date() } });
+  await import('@/server/finance').then((m) => m.syncPayrollLine(lineId, actor.id)).catch(() => {});
   await audit(actor.id, 'payroll.line.pay', lineId, { amount: Number(line.netPayable), method: input.paymentMethod });
   return updated;
 }

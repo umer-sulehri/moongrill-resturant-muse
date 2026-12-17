@@ -262,14 +262,16 @@ export async function recordPayment(orderId: string, input: { amount: number; me
   if (kind === 'REFUND' && input.amount > round2(paid - refunded)) throw new Error('Refund exceeds the amount paid.');
   const shift = actor && input.method === 'CASH'
     ? await prisma.cashRegisterShift.findFirst({ where: { userId: actor.id, status: 'OPEN' } }) : null;
-  await prisma.$transaction(async (tx) => {
-    await tx.payment.create({ data: { orderId, kind, method: input.method as never, amount: input.amount,
+  const createdPayment = await prisma.$transaction(async (tx) => {
+    const created = await tx.payment.create({ data: { orderId, kind, method: input.method as never, amount: input.amount,
       reference: input.reference ?? null, reason: input.reason ?? null, actorId: actor?.id ?? null,
       registerShiftId: shift?.id ?? null } });
     if (shift) await tx.cashMovement.create({ data: { shiftId: shift.id,
       type: kind === 'PAYMENT' ? 'SALE' : 'REFUND', amount: kind === 'PAYMENT' ? input.amount : -input.amount,
       orderId, actorId: actor?.id ?? null, reason: `Order ${order.number}` } });
+    return created;
   });
+  await import('@/server/finance').then((m) => m.syncOrderPayment(createdPayment.id, actor?.id ?? null)).catch(() => {});
   await audit(actor?.id ?? null, kind === 'PAYMENT' ? 'order.payment' : 'order.refund', orderId,
     { amount: input.amount, method: input.method, reason: input.reason });
   return recompute(orderId);
