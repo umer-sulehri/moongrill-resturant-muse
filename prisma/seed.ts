@@ -2,6 +2,7 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { PERMISSIONS, SYSTEM_ROLES } from '../src/lib/permissions/permissions';
+import { seedPhase2 } from './seed-phase2';
 
 const prisma = new PrismaClient();
 
@@ -46,6 +47,7 @@ async function main() {
   });
   const superAdmin = await prisma.role.findUniqueOrThrow({ where: { restaurantId_slug: { restaurantId: restaurant.id, slug: 'super-admin' } } });
   await prisma.userRole.upsert({ where: { userId_roleId: { userId: admin.id, roleId: superAdmin.id } }, update: {}, create: { userId: admin.id, roleId: superAdmin.id } });
+  await seedPhase2(prisma, restaurant.id);
   console.log(`Seed complete. Dev admin: ${email} (password from SEED_ADMIN_PASSWORD).`);
 }
 main().finally(() => prisma.$disconnect());

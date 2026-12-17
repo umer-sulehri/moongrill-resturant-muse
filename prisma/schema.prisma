@@ -15,17 +15,29 @@ enum UserStatus {
 }
 
 model Restaurant {
-  id        String              @id @default(cuid())
-  name      String
-  slug      String              @unique
-  currency  String              @default("PKR")
-  timezone  String              @default("Asia/Karachi")
-  createdAt DateTime            @default(now())
-  updatedAt DateTime            @updatedAt
-  branches  Branch[]
-  settings  RestaurantSetting[]
-  users     User[]
-  roles     Role[]
+  id                    String                 @id @default(cuid())
+  name                  String
+  slug                  String                 @unique
+  currency              String                 @default("PKR")
+  timezone              String                 @default("Asia/Karachi")
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  branches              Branch[]
+  settings              RestaurantSetting[]
+  users                 User[]
+  roles                 Role[]
+  siteSettings          SiteSettings?
+  openingHours          OpeningHours[]
+  heroSlides            HeroSlide[]
+  homepageSections      HomepageSection[]
+  testimonials          Testimonial[]
+  galleryImages         GalleryImage[]
+  eventPosts            EventPost[]
+  newsletterSubscribers NewsletterSubscriber[]
+  contactMessages       ContactMessage[]
+  menuCategories        MenuCategory[]
+  menuItems             MenuItem[]
+  promotions            Promotion[]
 
   @@map("restaurants")
 }
@@ -172,4 +184,320 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+// ---------- Phase 2: public website CMS + menu (project.md §6–§9) ----------
+
+model SiteSettings {
+  id             String     @id @default(cuid())
+  restaurantId   String     @unique
+  restaurant     Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  name           String     @default("Moon Grill")
+  tagline        String?
+  logoPath       String?
+  faviconPath    String?
+  primaryColor   String     @default("hsl(38, 61%, 73%)")
+  accentColor    String     @default("hsl(38, 45%, 52%)")
+  phone          String?
+  email          String?
+  address        String?
+  city           String?
+  mapUrl         String?
+  facebookUrl    String?
+  instagramUrl   String?
+  twitterUrl     String?
+  youtubeUrl     String?
+  tiktokUrl      String?
+  whatsappNumber String?
+  seoTitle       String?
+  seoDescription String?
+  ogImagePath    String?
+  footerText     String?
+  copyrightText  String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@map("site_settings")
+}
+
+model OpeningHours {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  dayOfWeek    Int // 0 = Sunday … 6 = Saturday
+  opensAt      String     @default("11:00")
+  closesAt     String     @default("23:00")
+  isClosed     Boolean    @default(false)
+  note         String?
+
+  @@unique([restaurantId, dayOfWeek])
+  @@map("opening_hours")
+}
+
+model HeroSlide {
+  id              String     @id @default(cuid())
+  restaurantId    String
+  restaurant      Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  subtitle        String?
+  title           String
+  description     String?
+  imagePath       String?
+  mobileImagePath String?
+  ctaLabel        String?
+  ctaHref         String?
+  sortOrder       Int        @default(0)
+  isActive        Boolean    @default(true)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@index([restaurantId, isActive, sortOrder])
+  @@map("hero_slides")
+}
+
+enum HomepageSectionType {
+  ABOUT
+  FEATURED_DISH
+  STRENGTHS
+  RESERVATION_CTA
+  CUSTOM
+}
+
+model HomepageSection {
+  id           String              @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant          @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  type         HomepageSectionType @default(CUSTOM)
+  subheading   String?
+  heading      String
+  body         String?
+  imagePath    String?
+  ctaLabel     String?
+  ctaHref      String?
+  sortOrder    Int                 @default(0)
+  isEnabled    Boolean             @default(true)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  @@index([restaurantId, isEnabled, sortOrder])
+  @@map("homepage_sections")
+}
+
+model Testimonial {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  name         String
+  role         String?
+  quote        String
+  rating       Int        @default(5)
+  imagePath    String?
+  isApproved   Boolean    @default(true)
+  sortOrder    Int        @default(0)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([restaurantId, isApproved, sortOrder])
+  @@map("testimonials")
+}
+
+model GalleryImage {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  imagePath    String
+  caption      String?
+  category     String?
+  sortOrder    Int        @default(0)
+  isVisible    Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([restaurantId, isVisible, sortOrder])
+  @@map("gallery_images")
+}
+
+model EventPost {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  title        String
+  slug         String
+  excerpt      String?
+  body         String?
+  imagePath    String?
+  startsAt     DateTime?
+  endsAt       DateTime?
+  isPublished  Boolean    @default(false)
+  publishedAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([restaurantId, slug])
+  @@index([restaurantId, isPublished])
+  @@map("event_posts")
+}
+
+model NewsletterSubscriber {
+  id             String     @id @default(cuid())
+  restaurantId   String
+  restaurant     Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  email          String
+  consent        Boolean    @default(true)
+  isActive       Boolean    @default(true)
+  source         String     @default("website")
+  subscribedAt   DateTime   @default(now())
+  unsubscribedAt DateTime?
+
+  @@unique([restaurantId, email])
+  @@map("newsletter_subscribers")
+}
+
+model ContactMessage {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  name         String
+  email        String
+  phone        String?
+  subject      String?
+  message      String
+  isRead       Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+
+  @@index([restaurantId, isRead, createdAt])
+  @@map("contact_messages")
+}
+
+model MenuCategory {
+  id              String         @id @default(cuid())
+  restaurantId    String
+  restaurant      Restaurant     @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  parentId        String?
+  parent          MenuCategory?  @relation("CategoryChildren", fields: [parentId], references: [id], onDelete: SetNull)
+  children        MenuCategory[] @relation("CategoryChildren")
+  name            String
+  slug            String
+  description     String?
+  imagePath       String?
+  sortOrder       Int            @default(0)
+  isActive        Boolean        @default(true)
+  showOnWebsite   Boolean        @default(true)
+  dineInEnabled   Boolean        @default(true)
+  pickupEnabled   Boolean        @default(true)
+  deliveryEnabled Boolean        @default(true)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  items           MenuItem[]
+
+  @@unique([restaurantId, slug])
+  @@index([restaurantId, isActive, sortOrder])
+  @@map("menu_categories")
+}
+
+model MenuItem {
+  id              String        @id @default(cuid())
+  restaurantId    String
+  restaurant      Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  categoryId      String
+  category        MenuCategory  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  name            String
+  slug            String
+  sku             String?
+  description     String?
+  imagePath       String?
+  price           Decimal       @db.Decimal(10, 2)
+  compareAtPrice  Decimal?      @db.Decimal(10, 2)
+  ingredients     String?
+  allergens       String[]      @default([])
+  dietary         String[]      @default([])
+  prepTimeMinutes Int?
+  kitchenStation  String?
+  taxClass        String?
+  isFeatured      Boolean       @default(false)
+  isPopular       Boolean       @default(false)
+  isNew           Boolean       @default(false)
+  isAvailable     Boolean       @default(true)
+  isActive        Boolean       @default(true)
+  sortOrder       Int           @default(0)
+  dineInEnabled   Boolean       @default(true)
+  pickupEnabled   Boolean       @default(true)
+  deliveryEnabled Boolean       @default(true)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  variants        MenuVariant[]
+  addOnGroups     AddOnGroup[]
+  promotions      Promotion[]
+
+  @@unique([restaurantId, slug])
+  @@index([restaurantId, isActive, isAvailable])
+  @@index([categoryId, sortOrder])
+  @@map("menu_items")
+}
+
+model MenuVariant {
+  id          String   @id @default(cuid())
+  menuItemId  String
+  menuItem    MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  name        String
+  priceDelta  Decimal  @default(0) @db.Decimal(10, 2)
+  isDefault   Boolean  @default(false)
+  isAvailable Boolean  @default(true)
+  sortOrder   Int      @default(0)
+
+  @@index([menuItemId, sortOrder])
+  @@map("menu_variants")
+}
+
+model AddOnGroup {
+  id         String   @id @default(cuid())
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  name       String
+  minSelect  Int      @default(0)
+  maxSelect  Int      @default(1)
+  isRequired Boolean  @default(false)
+  sortOrder  Int      @default(0)
+  addOns     AddOn[]
+
+  @@index([menuItemId, sortOrder])
+  @@map("add_on_groups")
+}
+
+model AddOn {
+  id          String     @id @default(cuid())
+  groupId     String
+  group       AddOnGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  name        String
+  priceDelta  Decimal    @default(0) @db.Decimal(10, 2)
+  isAvailable Boolean    @default(true)
+  sortOrder   Int        @default(0)
+
+  @@index([groupId, sortOrder])
+  @@map("add_ons")
+}
+
+enum DiscountType {
+  PERCENT
+  FIXED
+}
+
+model Promotion {
+  id            String       @id @default(cuid())
+  restaurantId  String
+  restaurant    Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  menuItemId    String?
+  menuItem      MenuItem?    @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
+  name          String
+  description   String?
+  code          String?
+  discountType  DiscountType @default(PERCENT)
+  discountValue Decimal      @db.Decimal(10, 2)
+  startsAt      DateTime?
+  endsAt        DateTime?
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@index([restaurantId, isActive])
+  @@map("promotions")
 }

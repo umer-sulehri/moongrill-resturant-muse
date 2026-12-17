@@ -3,11 +3,12 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 
 // Navigation mirrors project.md modules; items appear only with the matching permission.
-// Modules beyond Phase 1 are listed as upcoming (disabled) rather than dead links.
+// Website CMS + Menu are live (Phase 2); later modules are listed as upcoming (disabled) rather than dead links.
 const NAV: { label: string; href?: string; permission: string }[] = [
   { label: 'Dashboard', href: '/admin/dashboard', permission: 'dashboard.view' },
-  { label: 'Website CMS', permission: 'website.view' },
-  { label: 'Menu', permission: 'menu.view' },
+  { label: 'Website CMS', href: '/admin/website', permission: 'website.view' },
+  { label: 'Homepage Content', href: '/admin/website/content', permission: 'website.view' },
+  { label: 'Menu', href: '/admin/menu', permission: 'menu.view' },
   { label: 'Orders', permission: 'orders.view' },
   { label: 'POS', permission: 'pos.view' },
   { label: 'Kitchen', permission: 'kitchen.view' },
@@ -46,7 +47,15 @@ export default function AdminShell({ userName, roles, permissions, children }: {
           <button onClick={logout} className="mt-3 rounded border border-white/20 px-3 py-1.5 text-xs hover:bg-white/10">Sign out</button>
         </div>
       </aside>
-      <main className="flex-1 p-6 md:p-8">{children}</main>
+      <main className="min-w-0 flex-1 p-6 md:p-8">
+        <nav aria-label="Admin" className="mb-6 flex flex-wrap gap-2 md:hidden">
+          {NAV.filter((i) => permissions.includes(i.permission) && i.href).map((i) => (
+            <Link key={i.label} href={i.href!} className={`rounded border px-3 py-1.5 text-sm ${pathname.startsWith(i.href!) ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 bg-white'}`}>{i.label}</Link>
+          ))}
+          <button onClick={logout} className="rounded border border-neutral-300 bg-white px-3 py-1.5 text-sm">Sign out</button>
+        </nav>
+        {children}
+      </main>
     </div>
   );
 }
