@@ -1,0 +1,11 @@
+# Optional: local PostgreSQL only. Docker is NOT required if you run PostgreSQL natively.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: moongrill_rms
+    ports: ["5432:5432"]
+    volumes: ["moongrill_pgdata:/var/lib/postgresql/data"]
+volumes: { moongrill_pgdata: {} }

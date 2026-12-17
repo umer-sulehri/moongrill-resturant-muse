@@ -1,0 +1,52 @@
+'use client';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+
+// Navigation mirrors project.md modules; items appear only with the matching permission.
+// Modules beyond Phase 1 are listed as upcoming (disabled) rather than dead links.
+const NAV: { label: string; href?: string; permission: string }[] = [
+  { label: 'Dashboard', href: '/admin/dashboard', permission: 'dashboard.view' },
+  { label: 'Website CMS', permission: 'website.view' },
+  { label: 'Menu', permission: 'menu.view' },
+  { label: 'Orders', permission: 'orders.view' },
+  { label: 'POS', permission: 'pos.view' },
+  { label: 'Kitchen', permission: 'kitchen.view' },
+  { label: 'Tables', permission: 'tables.view' },
+  { label: 'Reservations', permission: 'reservations.view' },
+  { label: 'Inventory', permission: 'inventory.view' },
+  { label: 'Purchases', permission: 'purchases.view' },
+  { label: 'Employees', permission: 'employees.view' },
+  { label: 'Finance', permission: 'finance.view' },
+  { label: 'Customers', permission: 'customers.view' },
+  { label: 'Reports', permission: 'reports.view' },
+  { label: 'Settings', permission: 'settings.manage' },
+];
+
+export default function AdminShell({ userName, roles, permissions, children }: { userName: string; roles: string[]; permissions: string[]; children: React.ReactNode }) {
+  const pathname = usePathname(); const router = useRouter();
+  async function logout() { await fetch('/api/v1/auth/logout', { method: 'POST' }); router.push('/login'); router.refresh(); }
+  return (
+    <div className="flex min-h-screen bg-neutral-100 text-neutral-900">
+      <aside className="hidden w-60 shrink-0 flex-col bg-neutral-900 text-white md:flex">
+        <div className="px-5 py-5 border-b border-white/10">
+          <p className="tracking-[0.25em] text-gold uppercase text-xs">Moon Grill</p>
+          <p className="font-display text-xl mt-1">Admin</p>
+        </div>
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+          {NAV.filter((i) => permissions.includes(i.permission)).map((i) =>
+            i.href ? (
+              <Link key={i.label} href={i.href} className={`block rounded px-3 py-2 text-sm ${pathname.startsWith(i.href) ? 'bg-gold text-black font-medium' : 'hover:bg-white/10'}`}>{i.label}</Link>
+            ) : (
+              <span key={i.label} className="flex items-center justify-between rounded px-3 py-2 text-sm text-white/40" title="Coming in a later phase">{i.label}<span className="text-[10px] uppercase tracking-wide">Soon</span></span>
+            ))}
+        </nav>
+        <div className="border-t border-white/10 px-5 py-4 text-sm">
+          <p className="font-medium">{userName}</p>
+          <p className="text-white/50 text-xs">{roles.join(', ')}</p>
+          <button onClick={logout} className="mt-3 rounded border border-white/20 px-3 py-1.5 text-xs hover:bg-white/10">Sign out</button>
+        </div>
+      </aside>
+      <main className="flex-1 p-6 md:p-8">{children}</main>
+    </div>
+  );
+}
