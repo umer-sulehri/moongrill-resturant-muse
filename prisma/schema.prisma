@@ -38,6 +38,12 @@ model Restaurant {
   menuCategories        MenuCategory[]
   menuItems             MenuItem[]
   promotions            Promotion[]
+  floors                Floor[]
+  diningTables          DiningTable[]
+  tableSessions         TableSession[]
+  reservations          Reservation[]
+  reservationSettings   ReservationSettings?
+  notificationLogs      NotificationLog[]
 
   @@map("restaurants")
 }
@@ -85,6 +91,7 @@ model User {
   createdAt    DateTime                 @default(now())
   updatedAt    DateTime                 @updatedAt
   roles        UserRole[]
+  assignedTables DiningTable[] @relation("TableWaiter")
   overrides    UserPermissionOverride[]
   sessions     Session[]
   auditLogs    AuditLog[]
@@ -525,4 +532,209 @@ model MenuItemImage {
 
   @@index([menuItemId, sortOrder])
   @@map("menu_item_images")
+}
+
+// ---------- Phase 4: tables + reservations (project.md §10–§11) ----------
+enum TableShape {
+  ROUND
+  SQUARE
+  RECTANGLE
+  CUSTOM
+}
+
+enum TableStatus {
+  AVAILABLE
+  RESERVED
+  SEATED
+  WAITING_ORDER
+  ORDERING
+  SERVING
+  BILL_REQUESTED
+  PAYMENT_PENDING
+  CLEANING
+  UNAVAILABLE
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  ARRIVED
+  SEATED
+  COMPLETED
+  CANCELLED
+  REJECTED
+  NO_SHOW
+}
+
+enum ReservationSource {
+  WEBSITE
+  ADMIN
+  WALK_IN
+  PHONE
+}
+
+model Floor {
+  id           String          @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant      @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  name         String
+  sortOrder    Int             @default(0)
+  isActive     Boolean         @default(true)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  sections     DiningSection[]
+  tables       DiningTable[]
+
+  @@index([restaurantId, sortOrder])
+  @@map("floors")
+}
+
+model DiningSection {
+  id        String        @id @default(cuid())
+  floorId   String
+  floor     Floor         @relation(fields: [floorId], references: [id], onDelete: Cascade)
+  name      String
+  sortOrder Int           @default(0)
+  isActive  Boolean       @default(true)
+  tables    DiningTable[]
+
+  @@index([floorId, sortOrder])
+  @@map("dining_sections")
+}
+
+model DiningTable {
+  id           String          @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant      @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  floorId      String
+  floor        Floor           @relation(fields: [floorId], references: [id], onDelete: Restrict)
+  sectionId    String?
+  section      DiningSection?  @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  number       String
+  capacity     Int             @default(4)
+  shape        TableShape      @default(SQUARE)
+  posX         Float           @default(0)
+  posY         Float           @default(0)
+  width        Float           @default(80)
+  height       Float           @default(80)
+  rotation     Float           @default(0)
+  status       TableStatus     @default(AVAILABLE)
+  description  String?
+  isActive     Boolean         @default(true)
+  mergedIntoId String?
+  mergedInto   DiningTable?    @relation("TableMerge", fields: [mergedIntoId], references: [id], onDelete: SetNull)
+  mergedTables DiningTable[]   @relation("TableMerge")
+  waiterId     String?
+  waiter       User?           @relation("TableWaiter", fields: [waiterId], references: [id], onDelete: SetNull)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  sessions     TableSession[]
+  reservations Reservation[]
+
+  @@unique([restaurantId, number])
+  @@index([restaurantId, status])
+  @@index([floorId])
+  @@map("dining_tables")
+}
+
+model TableSession {
+  id            String       @id @default(cuid())
+  restaurantId  String
+  restaurant    Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  tableId       String
+  table         DiningTable  @relation(fields: [tableId], references: [id], onDelete: Restrict)
+  reservationId String?      @unique
+  reservation   Reservation? @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+  guestName     String?
+  guestCount    Int          @default(2)
+  waiterId      String?
+  startedAt     DateTime     @default(now())
+  endedAt       DateTime?
+  notes         String?
+
+  @@index([tableId, endedAt])
+  @@map("table_sessions")
+}
+
+model ReservationSettings {
+  id                        String     @id @default(cuid())
+  restaurantId              String     @unique
+  restaurant                Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  advanceWindowDays         Int        @default(30)
+  minNoticeMinutes          Int        @default(60)
+  durationMinutes           Int        @default(90)
+  bufferMinutes             Int        @default(15)
+  slotIntervalMinutes       Int        @default(30)
+  maxGuests                 Int        @default(20)
+  maxBookingsPerSlot        Int        @default(10)
+  tableSelectionEnabled     Boolean    @default(true)
+  depositRequired           Boolean    @default(false)
+  depositAmount             Decimal?   @db.Decimal(10, 2)
+  cancellationCutoffMinutes Int        @default(120)
+  noShowPolicy              String?
+  confirmationMode          String     @default("AUTO")
+  emailRequired             Boolean    @default(false)
+  updatedAt                 DateTime   @updatedAt
+
+  @@map("reservation_settings")
+}
+
+model Reservation {
+  id                String            @id @default(cuid())
+  restaurantId      String
+  restaurant        Restaurant        @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  reference         String            @unique
+  tableId           String?
+  table             DiningTable?      @relation(fields: [tableId], references: [id], onDelete: SetNull)
+  customerName      String
+  customerPhone     String
+  customerEmail     String?
+  guestCount        Int               @default(2)
+  startsAt          DateTime
+  endsAt            DateTime
+  status            ReservationStatus @default(CONFIRMED)
+  source            ReservationSource @default(WEBSITE)
+  seatingPreference String?
+  specialRequests   String?
+  cancelReason      String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  history           ReservationHistory[]
+  session           TableSession?
+
+  @@index([restaurantId, startsAt, status])
+  @@index([tableId, startsAt])
+  @@index([customerPhone])
+  @@map("reservations")
+}
+
+model ReservationHistory {
+  id            String             @id @default(cuid())
+  reservationId String
+  reservation   Reservation        @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  fromStatus    ReservationStatus?
+  toStatus      ReservationStatus
+  actorId       String?
+  reason        String?
+  createdAt     DateTime           @default(now())
+
+  @@index([reservationId, createdAt])
+  @@map("reservation_history")
+}
+
+model NotificationLog {
+  id            String     @id @default(cuid())
+  restaurantId  String
+  restaurant    Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  event         String
+  channel       String     @default("console")
+  recipient     String?
+  subject       String?
+  body          String
+  status        String     @default("LOGGED")
+  reservationId String?
+  createdAt     DateTime   @default(now())
+
+  @@index([restaurantId, createdAt])
+  @@map("notification_logs")
 }

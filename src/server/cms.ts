@@ -12,7 +12,7 @@ export async function getRestaurant() {
 
 export const DEFAULT_SETTINGS = {
   name: 'Moon Grill', tagline: 'Amazing & Delicious Food',
-  logoPath: '/assets/logo.png', faviconPath: null as string | null,
+  logoPath: '/assets/moon-grill-logo.png', faviconPath: '/assets/moon-grill-logo.png' as string | null,
   primaryColor: 'hsl(38, 61%, 73%)', accentColor: 'hsl(38, 45%, 52%)',
   phone: null as string | null, email: null as string | null,
   address: null as string | null, city: null as string | null, mapUrl: null as string | null,

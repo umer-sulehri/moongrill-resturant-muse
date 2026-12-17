@@ -33,7 +33,7 @@ export function SiteHeader({ data }: { data: SiteData }) {
       <div className="bg-smoky-1/95 backdrop-blur border-b border-white/10">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
           <Link href="/" className="flex items-center gap-3" aria-label={`${s.name} home`}>
-            {s.logoPath && <Image src={s.logoPath} alt={`${s.name} logo`} width={48} height={48} className="rounded-full object-cover" />}
+            {s.logoPath && <Image src={s.logoPath} alt={`${s.name} logo`} width={56} height={57} className="h-12 w-auto object-contain sm:h-14" priority />}
             <span>
               <span className="font-display text-2xl tracking-wide block leading-none">{s.name}</span>
               {s.tagline && <span className="text-[11px] uppercase tracking-[0.25em] text-gold">{s.tagline}</span>}
@@ -61,6 +61,7 @@ export function SiteFooter({ data }: { data: SiteData }) {
     <footer className="border-t border-white/10 bg-smoky-2">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 md:grid-cols-2 lg:grid-cols-4">
         <div>
+          {s.logoPath && <Image src={s.logoPath} alt={`${s.name} logo`} width={96} height={98} className="mb-3 h-20 w-auto object-contain" />}
           <p className="font-display text-2xl">{s.name}</p>
           <p className="mt-3 text-sm text-quick-silver">{s.footerText ?? s.tagline}</p>
           {socials.length > 0 && (

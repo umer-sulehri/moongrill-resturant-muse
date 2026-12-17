@@ -8,7 +8,7 @@ export async function seedPhase2(prisma: PrismaClient, restaurantId: string) {
     update: {},
     create: {
       restaurantId, name: 'Moon Grill', tagline: 'Amazing & Delicious Food',
-      logoPath: '/assets/logo.png', primaryColor: 'hsl(38, 61%, 73%)', accentColor: 'hsl(38, 45%, 52%)',
+      logoPath: '/assets/moon-grill-logo.png', primaryColor: 'hsl(38, 61%, 73%)', accentColor: 'hsl(38, 45%, 52%)',
       phone: '+92 300 0000000 (demo)', email: 'demo@moongrill.example',
       address: 'Demo address — replace in Admin → Website', city: 'Lahore, Pakistan (demo)',
       seoTitle: 'Moon Grill — Amazing & Delicious Food',
