@@ -1,5 +1,5 @@
 'use client';
-import Image from 'next/image';
+import Image from '@/components/site/SafeImage';
 import Link from 'next/link';
 import { useState, useSyncExternalStore } from 'react';
 import { loadCart, saveCart, type CartLine } from '@/lib/cart';

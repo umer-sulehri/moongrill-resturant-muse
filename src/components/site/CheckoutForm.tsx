@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import Image from 'next/image';
+import Image from '@/components/site/SafeImage';
 import { paymentOptions, type PaymentChoice } from '@/lib/branches';
 import { loadCart, saveCart } from '@/lib/cart';
 import { formatPrice } from '@/lib/format';

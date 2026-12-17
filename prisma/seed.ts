@@ -28,8 +28,8 @@ async function main() {
     update: {},
     create: { name: 'Moon Grill', slug: 'moon-grill', currency: 'PKR', timezone: 'Asia/Karachi' },
   });
-  const existingBranch = await prisma.branch.findFirst({ where: { restaurantId: restaurant.id, isMain: true } });
-  if (!existingBranch) await prisma.branch.create({ data: { restaurantId: restaurant.id, name: 'Main Branch (demo)', isMain: true } });
+  // Customer branches (Zafarwal + Jassar/Narowal) are seeded by
+  // seedBranchOrdering; no generic demo branch is created here.
   await prisma.restaurantSetting.upsert({
     where: { restaurantId_key: { restaurantId: restaurant.id, key: 'services' } },
     update: {}, create: { restaurantId: restaurant.id, key: 'services', value: { dineIn: true, pickup: true, delivery: true } },

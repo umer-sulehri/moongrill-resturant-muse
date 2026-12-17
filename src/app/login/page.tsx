@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
-import Image from 'next/image';
+import Image from '@/components/site/SafeImage';
 
 function LoginForm() {
   const router = useRouter(); const params = useSearchParams();

@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import Image from '@/components/site/SafeImage';
 import Link from 'next/link';
 import { formatPrice } from '@/lib/format';
 import { activePromotion, discountedPrice, itemAvailability, servicePrice, type PromotionLike, type ServiceType } from '@/lib/menu';

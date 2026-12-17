@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import Image from '@/components/site/SafeImage';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import DishSelector from '@/components/site/DishSelector';

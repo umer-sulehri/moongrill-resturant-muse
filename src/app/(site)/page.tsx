@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import Image from '@/components/site/SafeImage';
 import Link from 'next/link';
 import HeroSlider from '@/components/site/HeroSlider';
 import MenuItemCard from '@/components/site/MenuItemCard';

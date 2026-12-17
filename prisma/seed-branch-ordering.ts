@@ -54,7 +54,8 @@ export async function seedBranchOrdering(prisma: PrismaClient, restaurantId: str
   const branches = [];
   for (const b of branchDefs) {
     const branch = await prisma.branch.upsert({
-      where: { restaurantId_slug: { restaurantId, slug: b.slug } }, update: {},
+      where: { restaurantId_slug: { restaurantId, slug: b.slug } },
+      update: { name: b.name, city: b.city, isMain: b.isMain, sortOrder: b.sortOrder, isActive: true },
       create: { restaurantId, ...b, phone: '+92 300 0000000 (demo)',
         isAcceptingOrders: true, bankTransferEnabled: true, qrPaymentEnabled: true,
         bankName: 'DEMO BANK — update in admin', bankAccountTitle: 'Moon Grill (demo)',
@@ -70,6 +71,12 @@ export async function seedBranchOrdering(prisma: PrismaClient, restaurantId: str
       name: zoneName, areas: 'Demo delivery area — edit in admin', fee: b.deliveryFee,
       minOrder: b.deliveryMinOrder, estimateMinutes: 45 } });
   }
+  // Only Zafarwal + Jassar/Narowal are customer branches. Deactivate any
+  // other seeded/demo branches (data preserved, hidden from selector).
+  await prisma.branch.updateMany({
+    where: { restaurantId, OR: [{ slug: null }, { slug: { notIn: branchDefs.map((b) => b.slug) } }] },
+    data: { isActive: false, isAcceptingOrders: false, isMain: false },
+  });
   const catIds = new Map<string, string>();
   for (const [i, [name, description]] of CATEGORIES.entries()) {
     const slug = slugify(name);

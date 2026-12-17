@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import Image from '@/components/site/SafeImage';
 import Link from 'next/link';
 import { DAY_NAMES, formatTime } from '@/lib/format';
 import type { SiteData } from '@/server/cms';
