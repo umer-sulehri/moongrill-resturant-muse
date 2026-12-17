@@ -37,30 +37,30 @@ export default function AdminShell({ userName, roles, permissions, children }: {
   const pathname = usePathname(); const router = useRouter();
   async function logout() { await fetch('/api/v1/auth/logout', { method: 'POST' }); router.push('/login'); router.refresh(); }
   return (
-    <div className="flex min-h-screen bg-neutral-100 text-neutral-900">
-      <aside className="hidden w-60 shrink-0 flex-col bg-neutral-900 text-white md:flex">
-        <div className="px-5 py-5 border-b border-white/10">
+    <div className="flex min-h-screen bg-[#fffbf5] text-neutral-900">
+      <aside className="hidden w-60 shrink-0 flex-col bg-white text-neutral-900 border-r border-orange-100 md:flex">
+        <div className="px-5 py-5 border-b border-orange-100">
           <p className="tracking-[0.25em] text-gold uppercase text-xs">Moon Grill</p>
           <p className="font-display text-xl mt-1">Admin</p>
         </div>
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
           {NAV.filter((i) => permissions.includes(i.permission)).map((i) =>
             i.href ? (
-              <Link key={i.label} href={i.href} className={`block rounded px-3 py-2 text-sm ${pathname.startsWith(i.href) ? 'bg-gold text-black font-medium' : 'hover:bg-white/10'}`}>{i.label}</Link>
+              <Link key={i.label} href={i.href} className={`block rounded-full px-4 py-2.5 text-sm ${pathname.startsWith(i.href) ? 'bg-gold text-white font-medium' : 'hover:bg-orange-50'}`}>{i.label}</Link>
             ) : (
-              <span key={i.label} className="flex items-center justify-between rounded px-3 py-2 text-sm text-white/40" title="Coming in a later phase">{i.label}<span className="text-[10px] uppercase tracking-wide">Soon</span></span>
+              <span key={i.label} className="flex items-center justify-between rounded px-3 py-2 text-sm text-neutral-400" title="Coming in a later phase">{i.label}<span className="text-[10px] uppercase tracking-wide">Soon</span></span>
             ))}
         </nav>
-        <div className="border-t border-white/10 px-5 py-4 text-sm">
+        <div className="border-t border-orange-100 px-5 py-4 text-sm">
           <p className="font-medium">{userName}</p>
-          <p className="text-white/50 text-xs">{roles.join(', ')}</p>
-          <button onClick={logout} className="mt-3 rounded border border-white/20 px-3 py-1.5 text-xs hover:bg-white/10">Sign out</button>
+          <p className="text-neutral-500 text-xs">{roles.join(', ')}</p>
+          <button onClick={logout} className="mt-3 rounded-full border border-orange-200 px-4 py-2 text-xs font-semibold hover:bg-orange-50">Sign out</button>
         </div>
       </aside>
       <main className="min-w-0 flex-1 p-6 md:p-8">
         <nav aria-label="Admin" className="mb-6 flex flex-wrap gap-2 md:hidden">
           {NAV.filter((i) => permissions.includes(i.permission) && i.href).map((i) => (
-            <Link key={i.label} href={i.href!} className={`rounded border px-3 py-1.5 text-sm ${pathname.startsWith(i.href!) ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 bg-white'}`}>{i.label}</Link>
+            <Link key={i.label} href={i.href!} className={`rounded border px-3 py-1.5 text-sm ${pathname.startsWith(i.href!) ? 'border-gold bg-gold text-white' : 'border-neutral-300 bg-white'}`}>{i.label}</Link>
           ))}
           <button onClick={logout} className="rounded border border-neutral-300 bg-white px-3 py-1.5 text-sm">Sign out</button>
         </nav>

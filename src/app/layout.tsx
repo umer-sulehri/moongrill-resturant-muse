@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
-import { DM_Sans, Forum } from 'next/font/google';
+import { Fraunces, Plus_Jakarta_Sans } from 'next/font/google';
 import '@/styles/globals.css';
 
-const forum = Forum({ subsets: ['latin'], weight: '400', variable: '--font-forum', display: 'swap' });
-const dmSans = DM_Sans({ subsets: ['latin'], variable: '--font-dm-sans', display: 'swap' });
+const forum = Fraunces({ subsets: ['latin'], variable: '--font-fraunces', display: 'swap' });
+const dmSans = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-jakarta', display: 'swap' });
 
 export const metadata: Metadata = {
   title: 'Moon Grill — Amazing & Delicious Food',
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${forum.variable} ${dmSans.variable}`}>
-      <body className="bg-smoky-1 text-white antialiased">{children}</body>
+      <body className="bg-[#fffbf5] text-neutral-900 antialiased">{children}</body>
     </html>
   );
 }

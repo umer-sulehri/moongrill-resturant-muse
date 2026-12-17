@@ -14,10 +14,10 @@ export default function NewsletterForm() {
   return (
     <form onSubmit={submit} className="mt-4">
       <label className="sr-only" htmlFor="newsletter-email">Email address</label>
-      <div className="flex overflow-hidden rounded-sm border border-white/15 focus-within:border-gold">
+      <div className="flex overflow-hidden rounded-full border border-orange-100 focus-within:border-gold">
         <input id="newsletter-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
           placeholder="Your email address" className="w-full bg-eerie-1 px-3 py-2.5 text-sm outline-none placeholder:text-quick-silver" />
-        <button disabled={state === 'busy'} className="shrink-0 bg-gold px-4 text-sm font-semibold uppercase tracking-wider text-black disabled:opacity-50">
+        <button disabled={state === 'busy'} className="shrink-0 bg-gold px-4 text-sm font-semibold uppercase tracking-wider text-white disabled:opacity-50">
           {state === 'busy' ? '…' : 'Subscribe'}
         </button>
       </div>

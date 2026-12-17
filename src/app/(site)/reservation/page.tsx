@@ -26,7 +26,7 @@ export default async function ReservationPage() {
           {settings.noShowPolicy ? <> · {settings.noShowPolicy}</> : null}
         </p>
       </div>
-      <section aria-label="Opening hours" className="mx-auto mt-10 max-w-2xl rounded-md border border-white/10 bg-eerie-1 p-8 text-left">
+      <section aria-label="Opening hours" className="mx-auto mt-10 max-w-2xl rounded-3xl border border-orange-100 bg-eerie-1 p-8 text-left">
         <h2 className="font-display text-center text-2xl">Opening hours</h2>
         {orderedHours.length === 0 ? <p className="mt-4 text-center text-quick-silver">Hours coming soon.</p> : (
           <ul className="mt-5 space-y-1.5 text-sm text-quick-silver">

@@ -12,8 +12,8 @@ export default async function AccountPage() {
       <h1 className="font-display text-4xl">My Account</h1>
       <p className="mt-4 text-quick-silver">Sign in to see orders, reservations, favourites and loyalty points.</p>
       <div className="mt-8 flex justify-center gap-3">
-        <Link href="/account/login" className="rounded-sm bg-gold px-6 py-3 text-sm font-semibold uppercase tracking-widest text-black">Sign In</Link>
-        <Link href="/account/register" className="rounded-sm border border-gold px-6 py-3 text-sm font-semibold uppercase tracking-widest text-gold">Create Account</Link>
+        <Link href="/account/login" className="rounded-full bg-gold px-6 py-3 text-sm font-semibold uppercase tracking-widest text-white">Sign In</Link>
+        <Link href="/account/register" className="rounded-full border border-gold px-6 py-3 text-sm font-semibold uppercase tracking-widest text-gold">Create Account</Link>
       </div>
     </div>);
   const account = await getAccount(customer.id);

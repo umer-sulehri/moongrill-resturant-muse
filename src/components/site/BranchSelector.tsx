@@ -60,7 +60,7 @@ export default function BranchSelector({ branches, variant }: { branches: Public
   if (variant === 'header') return (
     <>
       <button type="button" onClick={() => setOpen(true)}
-        className="rounded-sm border border-gold/60 px-3 py-1.5 text-xs uppercase tracking-widest text-gold hover:bg-gold hover:text-black">
+        className="rounded-full bg-orange-50 border border-orange-200 px-4 py-2 text-sm font-semibold text-[#9a3412] hover:bg-orange-100">
         {currentBranch ? currentBranch.name.replace('Moon Grill', '').replace(/^[\s—-]+/, '') || currentBranch.name : 'Choose branch'}
       </button>
       {open && <BranchModal branches={branches} distances={distances} geoError={geoError}
@@ -76,32 +76,32 @@ function BranchModal({ branches, distances, geoError, onChoose, onNearest, onClo
   onChoose: (id: string) => void; onNearest: () => void; onClose: () => void; current: string | null;
 }) {
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-[#431407]/50 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       role="dialog" aria-modal="true" aria-label="Choose your Moon Grill branch">
-      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border border-gold/40 bg-smoky-1 p-6 shadow-2xl sm:rounded-md sm:p-8">
+      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border border-gold/40 bg-smoky-1 p-6 shadow-2xl sm:rounded-3xl sm:p-8">
         <p className="text-center text-xs uppercase tracking-[0.4em] text-gold">Moon Grill</p>
         <h2 className="font-display mt-2 text-center text-3xl sm:text-4xl">Choose your branch</h2>
         <p className="mt-2 text-center text-sm text-quick-silver">Menu, prices, delivery and payment options depend on your branch.</p>
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           {branches.map((b) => (
             <button key={b.id} type="button" onClick={() => onChoose(b.id)}
-              className={`rounded-md border p-5 text-left transition hover:border-gold ${current === b.id ? 'border-gold bg-gold/10' : 'border-white/15 bg-eerie-1'}`}>
+              className={`rounded-3xl border p-5 text-left transition hover:border-gold ${current === b.id ? 'border-gold bg-gold/10' : 'border-orange-100 bg-eerie-1'}`}>
               <span className="font-display text-xl leading-snug">{b.name}</span>
               {b.address && <span className="mt-2 block text-sm text-quick-silver">{b.address}</span>}
               {b.phone && <span className="mt-1 block text-sm text-quick-silver">{b.phone}</span>}
-              <span className={`mt-3 inline-block rounded-full px-2.5 py-1 text-xs font-semibold ${b.status.accepting ? 'bg-emerald-900/60 text-emerald-200' : 'bg-red-950/60 text-red-200'}`}>
+              <span className={`mt-3 inline-block rounded-full px-2.5 py-1 text-xs font-semibold ${b.status.accepting ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'}`}>
                 {b.status.label}</span>
               {distances[b.id] != null && <span className="ml-2 text-xs text-gold">{distances[b.id]} km away</span>}
             </button>
           ))}
         </div>
-        {geoError && <p role="alert" className="mt-4 text-center text-sm text-red-200">{geoError}</p>}
+        {geoError && <p role="alert" className="mt-4 text-center text-sm text-red-600">{geoError}</p>}
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <button type="button" onClick={onNearest}
-            className="rounded-sm border border-gold px-5 py-2.5 text-sm uppercase tracking-widest text-gold hover:bg-gold hover:text-black">
+            className="rounded-full border border-gold px-5 py-2.5 text-sm uppercase tracking-widest text-gold hover:bg-gold hover:text-white">
             Use my location — nearest branch</button>
           {current && <button type="button" onClick={onClose}
-            className="rounded-sm px-5 py-2.5 text-sm uppercase tracking-widest text-quick-silver hover:text-gold">Keep current branch</button>}
+            className="rounded-full px-5 py-2.5 text-sm uppercase tracking-widest text-quick-silver hover:text-gold">Keep current branch</button>}
         </div>
       </div>
     </div>

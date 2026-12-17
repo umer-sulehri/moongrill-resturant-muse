@@ -39,16 +39,16 @@ export default function MenuItemCard({ item, currency, promotions = [], service 
   const final = discountedPrice(base, promo);
   const href = item.slug ? `/menu/${item.slug}` : undefined;
   return (
-    <article className={`overflow-hidden rounded-md border border-white/10 bg-eerie-1 ${availability.available ? '' : 'opacity-75'}`}>
+    <article className={`group overflow-hidden rounded-[1.75rem] border border-orange-100 bg-white shadow-[0_10px_35px_rgba(67,20,7,0.08)] transition hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(194,65,12,0.16)] ${availability.available ? '' : 'opacity-75'}`}>
       <div className="relative aspect-[4/3]">
         {item.imagePath
           ? <Image src={item.imagePath} alt={item.name} fill sizes="(min-width:1024px) 33vw, (min-width:640px) 50vw, 100vw" className="object-cover" />
           : <div className="flex h-full items-center justify-center bg-eerie-2 text-quick-silver">No image</div>}
         <div className="absolute left-3 top-3 flex gap-2 text-[11px] font-semibold uppercase tracking-wider">
-          {item.isPopular && <span className="rounded-sm bg-gold px-2 py-1 text-black">Popular</span>}
-          {item.isNew && <span className="rounded-sm bg-white px-2 py-1 text-black">New</span>}
-          {!availability.available && <span className="rounded-sm bg-red-900 px-2 py-1 text-white">Unavailable</span>}
-          {promo && <span className="rounded-sm bg-gold px-2 py-1 text-black">{promo.name}</span>}
+          {item.isPopular && <span className="rounded-full bg-gold px-2 py-1 text-white">Popular</span>}
+          {item.isNew && <span className="rounded-full bg-white px-2 py-1 text-black">New</span>}
+          {!availability.available && <span className="rounded-full bg-red-600 px-2 py-1 text-white">Unavailable</span>}
+          {promo && <span className="rounded-full bg-gold px-2 py-1 text-white">{promo.name}</span>}
         </div>
       </div>
       <div className="p-5">
@@ -69,16 +69,16 @@ export default function MenuItemCard({ item, currency, promotions = [], service 
         {item.description && <p className="mt-2 text-sm text-quick-silver">{item.description}</p>}
         {item.ingredients && <p className="mt-2 text-xs text-quick-silver"><span className="text-gold">Ingredients:</span> {item.ingredients}</p>}
         <div className="mt-3 flex flex-wrap gap-2 text-[11px] uppercase tracking-wider text-quick-silver">
-          {item.prepTimeMinutes != null && <span className="rounded-full border border-white/15 px-2 py-0.5">~{item.prepTimeMinutes} min</span>}
+          {item.prepTimeMinutes != null && <span className="rounded-full border border-orange-100 px-2 py-0.5">~{item.prepTimeMinutes} min</span>}
           {item.dietary.map((d) => <span key={d} className="rounded-full border border-gold/40 px-2 py-0.5 text-gold">{d}</span>)}
-          {availability.services.map((s) => <span key={s} className="rounded-full border border-white/15 px-2 py-0.5">{s}</span>)}
+          {availability.services.map((s) => <span key={s} className="rounded-full border border-orange-100 px-2 py-0.5">{s}</span>)}
         </div>
         {item.allergens.length > 0 && <p className="mt-2 text-xs text-quick-silver">Allergens: {item.allergens.join(', ')}</p>}
         {!availability.available && availability.reason && (
-          <p className="mt-3 rounded-sm border border-red-900/60 bg-red-950/40 px-3 py-2 text-xs text-red-200">{availability.reason}</p>
+          <p className="mt-3 rounded-full border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{availability.reason}</p>
         )}
         {item.variants.length > 0 && (
-          <ul className="mt-3 space-y-1 border-t border-white/10 pt-3 text-sm">
+          <ul className="mt-3 space-y-1 border-t border-orange-100 pt-3 text-sm">
             {item.variants.map((v) => (
               <li key={v.id} className="flex justify-between text-quick-silver">
                 <span>{v.name}</span>
@@ -88,7 +88,7 @@ export default function MenuItemCard({ item, currency, promotions = [], service 
           </ul>
         )}
         {item.addOnGroups.map((g) => (
-          <div key={g.id} className="mt-3 border-t border-white/10 pt-3 text-sm">
+          <div key={g.id} className="mt-3 border-t border-orange-100 pt-3 text-sm">
             <p className="text-xs uppercase tracking-widest text-gold">{g.name}
               {g.isRequired ? ' (required)' : ''}{g.maxSelect ? ` · choose up to ${g.maxSelect}` : ''}</p>
             <ul className="mt-1 space-y-1">
@@ -101,7 +101,7 @@ export default function MenuItemCard({ item, currency, promotions = [], service 
           </div>
         ))}
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          {href && <Link href={href} className="inline-block rounded-sm border border-gold px-4 py-2 text-xs font-semibold uppercase tracking-widest text-gold transition hover:bg-gold hover:text-black">View &amp; customise</Link>}
+          {href && <Link href={href} className="inline-block rounded-full bg-gold px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-orange-600/20 transition hover:bg-gold-dark">+ Add / Customise</Link>}
           <FavouriteButton menuItemId={item.id} />
         </div>
       </div>

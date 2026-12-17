@@ -41,12 +41,12 @@ export default async function HomePage() {
       <HeroSlider slides={data.heroSlides} />
 
       {banners.length > 0 && (
-        <section aria-label="Promotions" className="bg-gold text-black">
+        <section aria-label="Promotions" className="bg-gold text-white">
           <div className="mx-auto grid max-w-7xl gap-4 px-4 py-6 sm:grid-cols-2">
             {banners.map((b) => (
               <div key={b.id} className="flex items-center gap-4">
                 {b.bannerImagePath && <Image src={b.bannerImagePath} alt="" width={96} height={64}
-                  className="h-16 w-24 rounded-sm object-cover" />}
+                  className="h-16 w-24 rounded-full object-cover" />}
                 <div>
                   <p className="font-display text-2xl">{b.bannerTitle ?? b.name}</p>
                   {b.bannerText && <p className="text-sm">{b.bannerText}</p>}
@@ -63,7 +63,7 @@ export default async function HomePage() {
             {promotions.map((p) => (
               <p key={p.id}><span className="font-semibold text-gold">{p.name}</span>
                 {p.description ? <span className="text-quick-silver"> — {p.description}</span> : null}
-                {p.code ? <span className="ml-2 rounded-sm border border-gold/50 px-2 py-0.5 text-xs tracking-widest text-gold">{p.code}</span> : null}
+                {p.code ? <span className="ml-2 rounded-full border border-gold/50 px-2 py-0.5 text-xs tracking-widest text-gold">{p.code}</span> : null}
               </p>
             ))}
           </div>
@@ -75,7 +75,7 @@ export default async function HomePage() {
         {categories.length === 0 ? <p className="mt-10 text-center text-quick-silver">Menu categories coming soon.</p> : (
           <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {categories.map((c) => (
-              <Link key={c.id} href={`/menu?category=${c.slug}`} className="group overflow-hidden rounded-md border border-white/10 bg-eerie-1 hover:border-gold/50 transition">
+              <Link key={c.id} href={`/menu?category=${c.slug}`} className="group overflow-hidden rounded-3xl border border-orange-100 bg-eerie-1 hover:border-gold/50 transition">
                 <div className="relative aspect-[4/3]">
                   {c.imagePath
                     ? <Image src={c.imagePath} alt={c.name} fill sizes="(min-width:1280px) 20vw, (min-width:640px) 50vw, 100vw" className="object-cover transition duration-500 group-hover:scale-105" />
@@ -101,11 +101,11 @@ export default async function HomePage() {
               {about.body && <p className="mt-5 leading-relaxed text-quick-silver">{about.body}</p>}
               {s.phone && <p className="mt-6 text-sm text-quick-silver">Book through call <a className="font-semibold text-gold" href={`tel:${s.phone.replace(/[^+\d]/g, '')}`}>{s.phone}</a></p>}
               {about.ctaLabel && about.ctaHref && (
-                <Link href={about.ctaHref} className="mt-8 inline-block rounded-sm border border-gold px-7 py-3 text-sm font-semibold uppercase tracking-widest text-gold hover:bg-gold hover:text-black transition">{about.ctaLabel}</Link>
+                <Link href={about.ctaHref} className="mt-8 inline-block rounded-full border border-gold px-7 py-3 text-sm font-semibold uppercase tracking-widest text-gold hover:bg-gold hover:text-white transition">{about.ctaLabel}</Link>
               )}
             </div>
             {about.imagePath && (
-              <div className="relative aspect-[4/3] overflow-hidden rounded-md border border-white/10">
+              <div className="relative aspect-[4/3] overflow-hidden rounded-3xl border border-orange-100">
                 <Image src={about.imagePath} alt={about.heading} fill sizes="(min-width:1024px) 50vw, 100vw" className="object-cover" />
               </div>
             )}
@@ -116,7 +116,7 @@ export default async function HomePage() {
       {featured && (
         <section className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-20 lg:grid-cols-2" aria-label="Featured dish">
           {(featured.imagePath || featuredDish?.imagePath) && (
-            <div className="relative aspect-[4/3] overflow-hidden rounded-md border border-white/10">
+            <div className="relative aspect-[4/3] overflow-hidden rounded-3xl border border-orange-100">
               <Image src={featured.imagePath ?? featuredDish!.imagePath!} alt={featured.heading} fill sizes="(min-width:1024px) 50vw, 100vw" className="object-cover" />
             </div>
           )}
@@ -134,7 +134,7 @@ export default async function HomePage() {
               </p>
             )}
             {featured.ctaLabel && featured.ctaHref && (
-              <Link href={featured.ctaHref} className="mt-8 inline-block rounded-sm bg-gold px-7 py-3 text-sm font-semibold uppercase tracking-widest text-black hover:bg-gold-dark transition">{featured.ctaLabel}</Link>
+              <Link href={featured.ctaHref} className="mt-8 inline-block rounded-full bg-gold px-7 py-3 text-sm font-semibold uppercase tracking-widest text-white hover:bg-gold-dark transition">{featured.ctaLabel}</Link>
             )}
           </div>
         </section>
@@ -149,7 +149,7 @@ export default async function HomePage() {
             </div>
           )}
           <div className="mt-10 text-center">
-            <Link href="/menu" className="inline-block rounded-sm border border-gold px-8 py-3 text-sm font-semibold uppercase tracking-widest text-gold hover:bg-gold hover:text-black transition">View Full Menu</Link>
+            <Link href="/menu" className="inline-block rounded-full border border-gold px-8 py-3 text-sm font-semibold uppercase tracking-widest text-gold hover:bg-gold hover:text-white transition">View Full Menu</Link>
           </div>
         </div>
       </section>
@@ -159,7 +159,7 @@ export default async function HomePage() {
           <SectionHeading sub="Guest Reviews" title="What our guests say" />
           <div className="mt-12 grid gap-6 md:grid-cols-3">
             {testimonials.map((t) => (
-              <figure key={t.id} className="rounded-md border border-white/10 bg-eerie-1 p-7 text-center">
+              <figure key={t.id} className="rounded-3xl border border-orange-100 bg-eerie-1 p-7 text-center">
                 <p aria-label={`Rated ${t.rating} of 5`} className="tracking-[0.3em] text-gold">{'★'.repeat(Math.min(5, Math.max(0, t.rating)))}{'☆'.repeat(5 - Math.min(5, Math.max(0, t.rating)))}</p>
                 <blockquote className="font-display mt-4 text-xl leading-relaxed">“{t.quote}”</blockquote>
                 <figcaption className="mt-5 text-sm">
@@ -178,13 +178,13 @@ export default async function HomePage() {
             title="Recent guest feedback" />
           <div className="mt-12 grid gap-6 md:grid-cols-3">
             {guestFeedback.items.slice(0, 6).map((f) => (
-              <figure key={f.id} className="rounded-md border border-white/10 bg-eerie-1 p-7">
+              <figure key={f.id} className="rounded-3xl border border-orange-100 bg-eerie-1 p-7">
                 <p aria-label={`Rated ${f.rating} of 5`} className="tracking-[0.3em] text-gold">
                   {'★'.repeat(f.rating)}{'☆'.repeat(5 - f.rating)}</p>
                 {f.title && <p className="font-display mt-3 text-xl">{f.title}</p>}
                 <blockquote className="mt-2 leading-relaxed text-quick-silver">“{f.body}”</blockquote>
                 <figcaption className="mt-4 text-sm font-semibold">{f.displayName}</figcaption>
-                {f.adminResponse && <p className="mt-3 border-t border-white/10 pt-3 text-sm text-quick-silver">
+                {f.adminResponse && <p className="mt-3 border-t border-orange-100 pt-3 text-sm text-quick-silver">
                   <span className="text-gold">Moon Grill:</span> {f.adminResponse}</p>}
               </figure>))}
           </div>
@@ -197,7 +197,7 @@ export default async function HomePage() {
             <SectionHeading sub={strengths.subheading} title={strengths.heading} />
             <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {(strengths.body ?? '').split('|').map((x) => x.trim()).filter(Boolean).map((x) => (
-                <div key={x} className="rounded-md border border-white/10 bg-eerie-1 p-7 text-center hover:border-gold/50 transition">
+                <div key={x} className="rounded-3xl border border-orange-100 bg-eerie-1 p-7 text-center hover:border-gold/50 transition">
                   <p aria-hidden className="font-display text-3xl text-gold">◆</p>
                   <h3 className="font-display mt-3 text-xl">{x}</h3>
                 </div>
@@ -211,7 +211,7 @@ export default async function HomePage() {
         <section key={sec.id} className="mx-auto max-w-4xl px-4 py-16 text-center" aria-label={sec.heading}>
           <SectionHeading sub={sec.subheading} title={sec.heading} />
           {sec.body && <p className="mt-5 leading-relaxed text-quick-silver">{sec.body}</p>}
-          {sec.ctaLabel && sec.ctaHref && <Link href={sec.ctaHref} className="mt-7 inline-block rounded-sm bg-gold px-7 py-3 text-sm font-semibold uppercase tracking-widest text-black">{sec.ctaLabel}</Link>}
+          {sec.ctaLabel && sec.ctaHref && <Link href={sec.ctaHref} className="mt-7 inline-block rounded-full bg-gold px-7 py-3 text-sm font-semibold uppercase tracking-widest text-white">{sec.ctaLabel}</Link>}
         </section>
       ))}
 
@@ -220,7 +220,7 @@ export default async function HomePage() {
           <SectionHeading sub="Gallery" title="Moments at Moon Grill" />
           <div className="mt-12 grid grid-cols-2 gap-4 lg:grid-cols-3">
             {gallery.map((g) => (
-              <figure key={g.id} className="group relative aspect-[4/3] overflow-hidden rounded-md border border-white/10">
+              <figure key={g.id} className="group relative aspect-[4/3] overflow-hidden rounded-3xl border border-orange-100">
                 <Image src={g.imagePath} alt={g.caption ?? 'Moon Grill gallery image'} fill sizes="(min-width:1024px) 33vw, 50vw" className="object-cover transition duration-500 group-hover:scale-105" />
                 {g.caption && <figcaption className="absolute inset-x-0 bottom-0 bg-black/60 px-4 py-2 text-sm">{g.caption}</figcaption>}
               </figure>
@@ -235,7 +235,7 @@ export default async function HomePage() {
             <SectionHeading sub="Recent Updates" title="Upcoming events" />
             <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {events.map((e) => (
-                <article key={e.id} className="overflow-hidden rounded-md border border-white/10 bg-eerie-1">
+                <article key={e.id} className="overflow-hidden rounded-3xl border border-orange-100 bg-eerie-1">
                   {e.imagePath && <div className="relative aspect-[16/10]"><Image src={e.imagePath} alt={e.title} fill sizes="(min-width:1024px) 33vw, 100vw" className="object-cover" /></div>}
                   <div className="p-6">
                     {e.startsAt && <p className="text-xs uppercase tracking-widest text-gold">{e.startsAt.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p>}
@@ -251,15 +251,15 @@ export default async function HomePage() {
 
       <section className="mx-auto max-w-7xl px-4 py-20" aria-label="Reservation and newsletter">
         <div className="grid gap-6 lg:grid-cols-2">
-          <div className="rounded-md border border-gold/30 bg-eerie-1 p-10 text-center">
+          <div className="rounded-3xl border border-gold/30 bg-eerie-1 p-10 text-center">
             <p className="text-xs uppercase tracking-[0.4em] text-gold">{reservation?.subheading ?? 'Online Reservation'}</p>
             <h2 className="font-display mt-3 text-4xl">{reservation?.heading ?? 'Book a table'}</h2>
             <p className="mx-auto mt-4 max-w-md text-quick-silver">{reservation?.body ?? 'Reserve your table with us.'}</p>
-            <Link href={reservation?.ctaHref ?? '/reservation'} className="mt-7 inline-block rounded-sm bg-gold px-8 py-3 text-sm font-semibold uppercase tracking-widest text-black hover:bg-gold-dark transition">
+            <Link href={reservation?.ctaHref ?? '/reservation'} className="mt-7 inline-block rounded-full bg-gold px-8 py-3 text-sm font-semibold uppercase tracking-widest text-white hover:bg-gold-dark transition">
               {reservation?.ctaLabel ?? 'Find a Table'}
             </Link>
           </div>
-          <div className="rounded-md border border-white/10 bg-eerie-1 p-10 text-center">
+          <div className="rounded-3xl border border-orange-100 bg-eerie-1 p-10 text-center">
             <p className="text-xs uppercase tracking-[0.4em] text-gold">Newsletter</p>
             <h2 className="font-display mt-3 text-4xl">Subscribe for offers</h2>
             <p className="mx-auto mt-4 max-w-md text-quick-silver">Event news and special offers, straight to your inbox.</p>

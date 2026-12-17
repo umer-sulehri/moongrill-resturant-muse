@@ -17,7 +17,7 @@ export default async function ContactPage() {
       </div>
       <div className="mt-14 grid gap-12 lg:grid-cols-5">
         <div className="space-y-8 lg:col-span-2">
-          <section aria-label="Contact details" className="rounded-md border border-white/10 bg-eerie-1 p-7">
+          <section aria-label="Contact details" className="rounded-3xl border border-orange-100 bg-eerie-1 p-7">
             <h2 className="font-display text-2xl">Visit us</h2>
             <ul className="mt-4 space-y-3 text-quick-silver">
               {s.address && <li>{s.address}{s.city ? `, ${s.city}` : ''}</li>}
@@ -26,7 +26,7 @@ export default async function ContactPage() {
               {s.mapUrl && <li><a className="text-gold hover:underline" href={s.mapUrl} target="_blank" rel="noreferrer">Open in Maps</a></li>}
             </ul>
           </section>
-          <section aria-label="Opening hours" className="rounded-md border border-white/10 bg-eerie-1 p-7">
+          <section aria-label="Opening hours" className="rounded-3xl border border-orange-100 bg-eerie-1 p-7">
             <h2 className="font-display text-2xl">Opening hours</h2>
             {orderedHours.length === 0 ? <p className="mt-4 text-quick-silver">Hours coming soon.</p> : (
               <ul className="mt-4 space-y-1.5 text-sm text-quick-silver">

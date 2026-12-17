@@ -17,24 +17,24 @@ export default async function AboutPage() {
       </div>
       <div className="mt-14 grid items-center gap-12 lg:grid-cols-2">
         {about?.imagePath && (
-          <div className="relative aspect-[4/3] overflow-hidden rounded-md border border-white/10">
+          <div className="relative aspect-[4/3] overflow-hidden rounded-3xl border border-orange-100">
             <Image src={about.imagePath} alt={about.heading} fill sizes="(min-width:1024px) 50vw, 100vw" className="object-cover" />
           </div>
         )}
         <div>
           <p className="leading-relaxed text-quick-silver">{about?.body ?? data.settings.footerText ?? 'Welcome to Moon Grill.'}</p>
           <div className="mt-8 grid grid-cols-3 gap-4 text-center">
-            <div className="rounded-md border border-white/10 bg-eerie-1 p-5">
+            <div className="rounded-3xl border border-orange-100 bg-eerie-1 p-5">
               <p className="font-display text-3xl text-gold">{data.categories.length}</p><p className="mt-1 text-xs uppercase tracking-widest text-quick-silver">Menu categories</p>
             </div>
-            <div className="rounded-md border border-white/10 bg-eerie-1 p-5">
+            <div className="rounded-3xl border border-orange-100 bg-eerie-1 p-5">
               <p className="font-display text-3xl text-gold">{data.featuredItems.length}</p><p className="mt-1 text-xs uppercase tracking-widest text-quick-silver">Featured dishes</p>
             </div>
-            <div className="rounded-md border border-white/10 bg-eerie-1 p-5">
+            <div className="rounded-3xl border border-orange-100 bg-eerie-1 p-5">
               <p className="font-display text-3xl text-gold">{data.testimonials.length}</p><p className="mt-1 text-xs uppercase tracking-widest text-quick-silver">Guest reviews</p>
             </div>
           </div>
-          <Link href="/menu" className="mt-8 inline-block rounded-sm bg-gold px-7 py-3 text-sm font-semibold uppercase tracking-widest text-black hover:bg-gold-dark transition">Explore the Menu</Link>
+          <Link href="/menu" className="mt-8 inline-block rounded-full bg-gold px-7 py-3 text-sm font-semibold uppercase tracking-widest text-white hover:bg-gold-dark transition">Explore the Menu</Link>
         </div>
       </div>
 
@@ -43,7 +43,7 @@ export default async function AboutPage() {
           <h2 className="font-display text-center text-4xl">{strengths.heading}</h2>
           <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {(strengths.body ?? '').split('|').map((x) => x.trim()).filter(Boolean).map((x) => (
-              <div key={x} className="rounded-md border border-white/10 bg-eerie-1 p-7 text-center">
+              <div key={x} className="rounded-3xl border border-orange-100 bg-eerie-1 p-7 text-center">
                 <p aria-hidden className="font-display text-3xl text-gold">◆</p>
                 <h3 className="font-display mt-3 text-xl">{x}</h3>
               </div>
@@ -57,7 +57,7 @@ export default async function AboutPage() {
           <h2 className="font-display text-center text-4xl">Gallery</h2>
           <div className="mt-10 grid grid-cols-2 gap-4 lg:grid-cols-3">
             {data.gallery.map((g) => (
-              <figure key={g.id} className="relative aspect-[4/3] overflow-hidden rounded-md border border-white/10">
+              <figure key={g.id} className="relative aspect-[4/3] overflow-hidden rounded-3xl border border-orange-100">
                 <Image src={g.imagePath} alt={g.caption ?? 'Moon Grill gallery image'} fill sizes="(min-width:1024px) 33vw, 50vw" className="object-cover" />
                 {g.caption && <figcaption className="absolute inset-x-0 bottom-0 bg-black/60 px-4 py-2 text-sm">{g.caption}</figcaption>}
               </figure>

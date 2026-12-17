@@ -5,11 +5,11 @@ import { useState } from 'react';
 import { addToCart, setCartBranch } from '@/lib/cart';
 import { formatPrice } from '@/lib/format';
 
-const input = 'w-full rounded-sm border border-white/15 bg-eerie-2 px-3 py-2.5 outline-none focus:border-gold';
+const input = 'w-full rounded-full border border-orange-100 bg-eerie-2 px-3 py-2.5 outline-none focus:border-gold';
 const label = 'block text-xs uppercase tracking-[0.2em] text-gold mb-1.5';
-const card = 'rounded-md border border-white/10 bg-eerie-1 p-6';
-const btn = 'rounded-sm bg-gold px-5 py-2.5 text-xs font-semibold uppercase tracking-widest text-black hover:bg-gold-dark disabled:opacity-50';
-const ghost = 'rounded-sm border border-white/25 px-4 py-2 text-xs uppercase tracking-widest hover:border-gold disabled:opacity-50';
+const card = 'rounded-3xl border border-orange-100 bg-eerie-1 p-6';
+const btn = 'rounded-full bg-gold px-5 py-2.5 text-xs font-semibold uppercase tracking-widest text-white hover:bg-gold-dark disabled:opacity-50';
+const ghost = 'rounded-full border border-orange-200 px-4 py-2 text-xs uppercase tracking-widest hover:border-gold disabled:opacity-50';
 
 export type AccountData = {
   currency: string;
@@ -80,8 +80,8 @@ export default function AccountDashboard({ data }: { data: AccountData }) {
           await call('/api/v1/account/logout', 'POST'); router.push('/'); return 'Signed out.';
         })}>Sign out</button>
       </div>
-      {msg && <p className="mt-6 rounded-sm border border-gold/40 bg-gold/10 px-4 py-3 text-sm">{msg}</p>}
-      {error && <p role="alert" className="mt-6 rounded-sm border border-red-900/60 bg-red-950/40 px-4 py-3 text-sm text-red-200">{error}</p>}
+      {msg && <p className="mt-6 rounded-full border border-gold/40 bg-gold/10 px-4 py-3 text-sm">{msg}</p>}
+      {error && <p role="alert" className="mt-6 rounded-full border border-red-900/60 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
       <section className={`${card} mt-8`} aria-label="Loyalty points">
         <h2 className="font-display text-2xl">Loyalty — {data.loyalty.tierName} member</h2>
@@ -99,10 +99,10 @@ export default function AccountDashboard({ data }: { data: AccountData }) {
             setCoupon(d.code); setConvertPoints('');
             return `Converted ${d.points} points into a ${formatPrice(d.value, data.currency)} coupon.`;
           })}>Convert to coupon</button>
-          {coupon && <span className="rounded-sm border border-gold/50 px-3 py-2 tracking-widest text-gold">{coupon}</span>}
+          {coupon && <span className="rounded-full border border-gold/50 px-3 py-2 tracking-widest text-gold">{coupon}</span>}
         </div>
         {data.loyaltyEntries.length > 0 && (
-          <ul className="mt-5 space-y-1.5 border-t border-white/10 pt-4 text-sm text-quick-silver">
+          <ul className="mt-5 space-y-1.5 border-t border-orange-100 pt-4 text-sm text-quick-silver">
             {data.loyaltyEntries.slice(0, 8).map((e) => (
               <li key={e.id} className="flex justify-between gap-3">
                 <span>{e.type} · {e.reason ?? ''} · {new Date(e.createdAt).toLocaleDateString()}</span>
@@ -167,7 +167,7 @@ export default function AccountDashboard({ data }: { data: AccountData }) {
             ? <p className="mt-3 text-sm text-quick-silver">No saved addresses yet.</p>
             : <ul className="mt-4 space-y-3">
                 {data.addresses.map((a) => (
-                  <li key={a.id} className="rounded-sm border border-white/10 p-4 text-sm">
+                  <li key={a.id} className="rounded-full border border-orange-100 p-4 text-sm">
                     <p className="font-semibold">{a.label}{a.isDefault ? ' · Default' : ''}</p>
                     <p className="text-quick-silver">{[a.line1, a.line2, a.area, a.city].filter(Boolean).join(', ')}</p>
                     {a.instructions && <p className="text-quick-silver">{a.instructions}</p>}
@@ -181,7 +181,7 @@ export default function AccountDashboard({ data }: { data: AccountData }) {
                     </div>
                   </li>))}
               </ul>}
-          <form className="mt-5 space-y-3 border-t border-white/10 pt-5" onSubmit={(e) => {
+          <form className="mt-5 space-y-3 border-t border-orange-100 pt-5" onSubmit={(e) => {
             e.preventDefault(); run(async () => {
               await call('/api/v1/account/addresses', 'POST', { ...address, id: address.id || undefined });
               setAddress({ id: '', label: 'Home', line1: '', area: '', city: '', instructions: '', isDefault: false });
@@ -216,7 +216,7 @@ export default function AccountDashboard({ data }: { data: AccountData }) {
           ? <p className="mt-3 text-sm text-quick-silver">No favourites yet — tap “Favourite” on any dish in the <Link href="/menu" className="text-gold hover:underline">menu</Link>.</p>
           : <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {data.favourites.map((f) => (
-                <li key={f.id} className="rounded-sm border border-white/10 p-4">
+                <li key={f.id} className="rounded-full border border-orange-100 p-4">
                   <Link href={`/menu/${f.slug}`} className="font-display text-lg hover:text-gold">{f.name}</Link>
                   <p className="text-sm text-gold">{formatPrice(f.price, data.currency)}</p>
                   <div className="mt-3 flex gap-2">
@@ -239,7 +239,7 @@ export default function AccountDashboard({ data }: { data: AccountData }) {
             ? <p className="mt-3 text-sm text-quick-silver">No orders yet.</p>
             : <ul className="mt-4 space-y-4">
                 {data.orders.map((o) => (
-                  <li key={o.id} className="border-b border-white/10 pb-4 text-sm last:border-0">
+                  <li key={o.id} className="border-b border-orange-100 pb-4 text-sm last:border-0">
                     <p className="flex flex-wrap justify-between gap-2">
                       <span className="font-semibold">{o.number} · {o.service.replace('_', '-')}</span>
                       <span className="text-gold">{formatPrice(o.grandTotal, data.currency)}</span></p>
@@ -266,7 +266,7 @@ export default function AccountDashboard({ data }: { data: AccountData }) {
             ? <p className="mt-3 text-sm text-quick-silver">No reservations yet — <Link href="/reservation" className="text-gold hover:underline">book a table</Link>.</p>
             : <ul className="mt-4 space-y-3 text-sm">
                 {data.reservations.map((r) => (
-                  <li key={r.id} className="border-b border-white/10 pb-3 last:border-0">
+                  <li key={r.id} className="border-b border-orange-100 pb-3 last:border-0">
                     <p className="font-semibold">{r.reference} · {r.guestCount} guests</p>
                     <p className="text-quick-silver">{new Date(r.startsAt).toLocaleString()} · {r.status}
                       {r.branchName ? ` · ${r.branchName}` : ''}{r.tableNumber ? ` · Table ${r.tableNumber}` : ''}</p>
@@ -289,7 +289,7 @@ export default function AccountDashboard({ data }: { data: AccountData }) {
                 {[1, 2, 3, 4, 5].map((n) => (
                   <button key={n} type="button" role="radio" aria-checked={feedback.rating === n}
                     aria-label={`${n} stars`} onClick={() => setFeedback({ ...feedback, rating: n })}
-                    className={`text-2xl ${n <= feedback.rating ? 'text-gold' : 'text-white/30'}`}>★</button>))}
+                    className={`text-2xl ${n <= feedback.rating ? 'text-gold' : 'text-neutral-900/30'}`}>★</button>))}
               </div></div>
             <input aria-label="Title" className={input} placeholder="Title (optional)" value={feedback.title}
               onChange={(e) => setFeedback({ ...feedback, title: e.target.value })} />
@@ -306,7 +306,7 @@ export default function AccountDashboard({ data }: { data: AccountData }) {
             <button className={btn} disabled={busy}>Submit feedback</button>
           </form>
           {data.feedback.length > 0 && (
-            <ul className="mt-6 space-y-3 border-t border-white/10 pt-4 text-sm">
+            <ul className="mt-6 space-y-3 border-t border-orange-100 pt-4 text-sm">
               {data.feedback.map((f) => (
                 <li key={f.id}>
                   <p className="text-gold">{'★'.repeat(f.rating)}<span className="ml-2 text-quick-silver">
@@ -324,7 +324,7 @@ export default function AccountDashboard({ data }: { data: AccountData }) {
             Order records are anonymised on deletion for accounting.</p>
           <div className="mt-5 flex flex-wrap gap-3">
             <a href="/api/v1/account/export" className={ghost}>Download my data (JSON)</a>
-            <button className="rounded-sm border border-red-800 px-4 py-2 text-xs uppercase tracking-widest text-red-300 hover:bg-red-950 disabled:opacity-50"
+            <button className="rounded-full border border-red-800 px-4 py-2 text-xs uppercase tracking-widest text-red-300 hover:bg-red-950 disabled:opacity-50"
               disabled={busy} onClick={() => {
                 if (!window.confirm('Delete your account? This cannot be undone.')) return;
                 run(async () => { await call('/api/v1/account/delete', 'POST', { confirm: 'DELETE' });

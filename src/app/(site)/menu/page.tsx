@@ -22,14 +22,14 @@ export default async function MenuPage({ searchParams }: {
   const parents = categories.filter((c) => !c.parentId);
   const childrenOf = (id: string) => categories.filter((c) => c.parentId === id);
   const chip = (active: boolean) =>
-    `rounded-full border px-4 py-1.5 text-sm uppercase tracking-wider transition ${active ? 'border-gold bg-gold font-semibold text-black' : 'border-white/20 hover:border-gold hover:text-gold'}`;
+    `rounded-full border px-4 py-1.5 text-sm uppercase tracking-wider transition ${active ? 'border-gold bg-gold font-semibold text-white' : 'border-orange-200 hover:border-gold hover:text-gold'}`;
   const qs = (patch: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
     const merged = { q: sp.q, category: sp.category, dietary: sp.dietary, maxPrice: sp.maxPrice, available: sp.available, service: sp.service, ...patch };
     for (const [k, v] of Object.entries(merged)) if (v) p.set(k, v);
     const s = p.toString(); return s ? `/menu?${s}` : '/menu';
   };
-  const inputCls = 'rounded-sm border border-white/15 bg-eerie-1 px-3 py-2.5 text-sm outline-none focus:border-gold';
+  const inputCls = 'rounded-full border border-orange-100 bg-eerie-1 px-3 py-2.5 text-sm outline-none focus:border-gold';
   return (
     <div className="mx-auto max-w-7xl px-4 py-16">
       <div className="text-center">
@@ -63,7 +63,7 @@ export default async function MenuPage({ searchParams }: {
           <input type="checkbox" name="available" value="1" defaultChecked={sp.available === '1'} className="accent-[hsl(38,61%,73%)]" />
           Available now
         </label>
-        <button className="rounded-sm bg-gold px-5 py-2.5 text-sm font-semibold uppercase tracking-wider text-black">Filter</button>
+        <button className="rounded-full bg-gold px-5 py-2.5 text-sm font-semibold uppercase tracking-wider text-white">Filter</button>
       </form>
 
       <nav className="mt-8 flex flex-wrap justify-center gap-3" aria-label="Menu categories">
@@ -82,7 +82,7 @@ export default async function MenuPage({ searchParams }: {
         <div className="mt-16 text-center">
           <p className="font-display text-3xl">No dishes found</p>
           <p className="mt-2 text-quick-silver">Try a different search or filter.</p>
-          <Link href="/menu" className="mt-6 inline-block rounded-sm border border-gold px-6 py-2.5 text-sm uppercase tracking-widest text-gold hover:bg-gold hover:text-black transition">Clear filters</Link>
+          <Link href="/menu" className="mt-6 inline-block rounded-full border border-gold px-6 py-2.5 text-sm uppercase tracking-widest text-gold hover:bg-gold hover:text-white transition">Clear filters</Link>
         </div>
       ) : (
         <>

@@ -14,7 +14,7 @@ type AccountMe = { customer: { name: string; email: string | null; phone: string
   addresses: { id: string; label: string; line1: string; area: string | null; city: string | null;
     instructions: string | null; isDefault: boolean }[];
   loyaltySettings: { isEnabled: boolean; minRedeemPoints: number; pointValue: number; maxRedeemPercent: number } };
-const input = 'w-full rounded-sm border border-white/15 bg-eerie-1 px-4 py-3 outline-none placeholder:text-quick-silver focus:border-gold';
+const input = 'w-full rounded-full border border-orange-100 bg-eerie-1 px-4 py-3 outline-none placeholder:text-quick-silver focus:border-gold';
 const label = 'block text-xs uppercase tracking-[0.25em] text-gold mb-2';
 
 export type CheckoutBranch = { id: string; name: string; address: string | null; phone: string | null;
@@ -123,9 +123,9 @@ export default function CheckoutForm({ currency, zones, tables, settings, branch
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not place order.'); setBusy(false); }
   }
   if (!lines.length) return (
-    <div className="rounded-md border border-white/10 bg-eerie-1 p-10 text-center">
+    <div className="rounded-3xl border border-orange-100 bg-eerie-1 p-10 text-center">
       <p className="font-display text-2xl">Your cart is empty</p>
-      <Link href="/menu" className="mt-6 inline-block rounded-sm bg-gold px-6 py-3 text-sm font-semibold uppercase tracking-widest text-black">Browse menu</Link>
+      <Link href="/menu" className="mt-6 inline-block rounded-full bg-gold px-6 py-3 text-sm font-semibold uppercase tracking-widest text-white">Browse menu</Link>
     </div>);
   const services = ([['DINE_IN', 'Dine-in', svcOn.DINE_IN], ['PICKUP', 'Pickup', svcOn.PICKUP],
     ['DELIVERY', 'Delivery', svcOn.DELIVERY]] as const).filter(([, , on]) => on);
@@ -137,7 +137,7 @@ export default function CheckoutForm({ currency, zones, tables, settings, branch
           <div className="flex flex-wrap gap-3">
             {services.map(([key, name]) => (
               <button key={key} type="button" onClick={() => setService(key)}
-                className={`rounded-sm border px-5 py-3 text-sm uppercase tracking-widest ${service === key ? 'border-gold bg-gold font-semibold text-black' : 'border-white/20 hover:border-gold'}`}>{name}</button>
+                className={`rounded-full border px-5 py-3 text-sm uppercase tracking-widest ${service === key ? 'border-gold bg-gold font-semibold text-white' : 'border-orange-200 hover:border-gold'}`}>{name}</button>
             ))}
           </div>
           {service === 'PICKUP' && <p className="mt-3 text-sm text-quick-silver">Ready in about {branch?.prepMinutes ?? settings.pickupPrepMinutes} minutes{branch ? ` at ${branch.name}` : ''}.{settings.pickupInstructions ? ` ${settings.pickupInstructions}` : ''}</p>}
@@ -196,7 +196,7 @@ export default function CheckoutForm({ currency, zones, tables, settings, branch
             </select></div>
         )}
         {account && account.loyaltySettings.isEnabled && (
-          <div className="rounded-md border border-gold/30 bg-eerie-1 p-5">
+          <div className="rounded-3xl border border-gold/30 bg-eerie-1 p-5">
             <label className={label} htmlFor="co-loyalty">Loyalty points</label>
             <p className="mb-3 text-sm text-quick-silver">
               You have <strong className="text-gold">{account.customer.loyaltyPoints} points</strong>
@@ -220,11 +220,11 @@ export default function CheckoutForm({ currency, zones, tables, settings, branch
           <div className="flex flex-wrap gap-3">
             {payOptions.map((o) => (
               <button key={o.key} type="button" onClick={() => setPaymentChoice(o.key)}
-                className={`rounded-sm border px-5 py-3 text-sm uppercase tracking-widest ${chosenPayment?.key === o.key ? 'border-gold bg-gold font-semibold text-black' : 'border-white/20 hover:border-gold'}`}>{o.label}</button>
+                className={`rounded-full border px-5 py-3 text-sm uppercase tracking-widest ${chosenPayment?.key === o.key ? 'border-gold bg-gold font-semibold text-white' : 'border-orange-200 hover:border-gold'}`}>{o.label}</button>
             ))}
           </div>
           {chosenPayment?.key === 'BANK_TRANSFER' && branch && (
-            <div className="mt-4 rounded-md border border-white/10 bg-eerie-1 p-4 text-sm text-quick-silver">
+            <div className="mt-4 rounded-3xl border border-orange-100 bg-eerie-1 p-4 text-sm text-quick-silver">
               <p>Transfer {totals ? <strong className="text-gold">{formatPrice(totals.grandTotal, currency)}</strong> : 'the order total'} to:</p>
               <ul className="mt-2 space-y-1">
                 {branch.bankName && <li>Bank: {branch.bankName}</li>}
@@ -234,9 +234,9 @@ export default function CheckoutForm({ currency, zones, tables, settings, branch
               </ul>
             </div>)}
           {chosenPayment?.key === 'QR' && branch && (
-            <div className="mt-4 rounded-md border border-white/10 bg-eerie-1 p-4 text-sm text-quick-silver">
+            <div className="mt-4 rounded-3xl border border-orange-100 bg-eerie-1 p-4 text-sm text-quick-silver">
               <p>Scan and pay {totals ? <strong className="text-gold">{formatPrice(totals.grandTotal, currency)}</strong> : 'the order total'}.</p>
-              {branch.qrImagePath && <Image src={branch.qrImagePath} alt={branch.qrLabel ?? 'Payment QR code'} width={180} height={180} className="mt-3 rounded-sm bg-white object-contain p-2" />}
+              {branch.qrImagePath && <Image src={branch.qrImagePath} alt={branch.qrLabel ?? 'Payment QR code'} width={180} height={180} className="mt-3 rounded-full bg-white object-contain p-2" />}
               {branch.qrLabel && <p className="mt-2">{branch.qrLabel}</p>}
             </div>)}
           {chosenPayment?.needsReceipt && (
@@ -250,7 +250,7 @@ export default function CheckoutForm({ currency, zones, tables, settings, branch
             </div>)}
         </fieldset>
       </div>
-      <aside className="h-fit rounded-md border border-white/10 bg-eerie-1 p-6">
+      <aside className="h-fit rounded-3xl border border-orange-100 bg-eerie-1 p-6">
         <h2 className="font-display text-2xl">Order summary</h2>
         <ul className="mt-4 space-y-2 text-sm">
           {lines.map((l) => <li key={l.key} className="flex justify-between gap-3">
@@ -258,18 +258,18 @@ export default function CheckoutForm({ currency, zones, tables, settings, branch
             <span>{formatPrice(l.unitEstimate * l.quantity, currency)}</span></li>)}
         </ul>
         {totals ? (
-          <dl className="mt-5 space-y-2 border-t border-white/10 pt-4 text-sm">
+          <dl className="mt-5 space-y-2 border-t border-orange-100 pt-4 text-sm">
             <div className="flex justify-between"><dt>Subtotal</dt><dd>{formatPrice(totals.subtotal, currency)}</dd></div>
             {totals.discountTotal > 0 && <div className="flex justify-between text-emerald-300"><dt>Discount</dt><dd>− {formatPrice(totals.discountTotal, currency)}</dd></div>}
             {totals.taxTotal > 0 && <div className="flex justify-between"><dt>Tax</dt><dd>{formatPrice(totals.taxTotal, currency)}</dd></div>}
             {totals.serviceChargeTotal > 0 && <div className="flex justify-between"><dt>Service charge</dt><dd>{formatPrice(totals.serviceChargeTotal, currency)}</dd></div>}
             {totals.deliveryFee > 0 && <div className="flex justify-between"><dt>Delivery fee</dt><dd>{formatPrice(totals.deliveryFee, currency)}</dd></div>}
-            <div className="flex justify-between border-t border-white/10 pt-3 font-display text-xl"><dt>Total</dt><dd className="text-gold">{formatPrice(totals.grandTotal, currency)}</dd></div>
+            <div className="flex justify-between border-t border-orange-100 pt-3 font-display text-xl"><dt>Total</dt><dd className="text-gold">{formatPrice(totals.grandTotal, currency)}</dd></div>
           </dl>
         ) : <p className="mt-5 text-sm text-quick-silver">Calculating exact total…</p>}
-        {error && <p role="alert" className="mt-4 rounded-sm border border-red-900/60 bg-red-950/40 px-4 py-3 text-sm text-red-200">{error}</p>}
+        {error && <p role="alert" className="mt-4 rounded-full border border-red-900/60 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
         <button type="submit" disabled={busy || !totals}
-          className="mt-6 w-full rounded-sm bg-gold px-6 py-3.5 text-sm font-semibold uppercase tracking-widest text-black hover:bg-gold-dark disabled:cursor-not-allowed disabled:opacity-40">
+          className="mt-6 w-full rounded-full bg-gold px-6 py-3.5 text-sm font-semibold uppercase tracking-widest text-white hover:bg-gold-dark disabled:cursor-not-allowed disabled:opacity-40">
           {busy ? 'Placing order…' : 'Place order'}
         </button>
         <p className="mt-3 text-xs text-quick-silver">

@@ -21,8 +21,8 @@ export function todayHours(data: SiteData): string {
 export function SiteHeader({ data, branches = [] }: { data: SiteData; branches?: PublicBranch[] }) {
   const s = data.settings;
   return (
-    <header className="sticky top-0 z-40">
-      <div className="bg-smoky-2 border-b border-white/10 text-xs text-quick-silver">
+    <header className="sticky top-0 z-40 shadow-[0_8px_30px_rgba(67,20,7,0.08)]">
+      <div className="bg-[#431407] text-xs text-orange-50">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-6 gap-y-1 px-4 py-2 sm:justify-between">
           <span>{s.address ?? 'Address coming soon'}{s.city ? `, ${s.city}` : ''}</span>
           <span className="hidden md:inline">{todayHours(data)}</span>
@@ -32,7 +32,7 @@ export function SiteHeader({ data, branches = [] }: { data: SiteData; branches?:
           </span>
         </div>
       </div>
-      <div className="bg-smoky-1/95 backdrop-blur border-b border-white/10">
+      <div className="bg-white/95 backdrop-blur border-b border-orange-100">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
           <Link href="/" className="flex items-center gap-3" aria-label={`${s.name} home`}>
             {s.logoPath && <Image src={s.logoPath} alt={`${s.name} logo`} width={56} height={57} className="h-12 w-auto object-contain sm:h-14" priority />}
@@ -46,7 +46,7 @@ export function SiteHeader({ data, branches = [] }: { data: SiteData; branches?:
             {branches.length > 1 && <BranchSelector branches={branches} variant="header" />}
             <Link href="/account" className="text-sm uppercase tracking-widest hover:text-gold transition">Account</Link>
             <CartLink />
-            <Link href="/reservation" className="rounded-sm bg-gold px-5 py-2.5 text-sm font-semibold uppercase tracking-widest text-black hover:bg-gold-dark transition">Find a Table</Link>
+            <Link href="/reservation" className="rounded-full bg-gold px-6 py-3 text-sm font-bold shadow-lg shadow-orange-600/20 hover:bg-gold-dark transition">Order Now</Link>
           </nav>
           <span className="flex items-center gap-3 lg:hidden">{branches.length > 1 && <BranchSelector branches={branches} variant="header" />}<CartLink /><MobileNav items={[...NAV, { label: 'Account', href: '/account' }, { label: 'Find a Table', href: '/reservation' }]} /></span>
         </div>
@@ -63,7 +63,7 @@ export function SiteFooter({ data }: { data: SiteData }) {
   ].filter(([, url]) => url) as [string, string][];
   const orderedHours = [...data.hours].sort((a, b) => ((a.dayOfWeek + 6) % 7) - ((b.dayOfWeek + 6) % 7));
   return (
-    <footer className="border-t border-white/10 bg-smoky-2">
+    <footer className="border-t border-orange-100 bg-white">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 md:grid-cols-2 lg:grid-cols-4">
         <div>
           {s.logoPath && <Image src={s.logoPath} alt={`${s.name} logo`} width={96} height={98} className="mb-3 h-20 w-auto object-contain" />}
@@ -106,7 +106,7 @@ export function SiteFooter({ data }: { data: SiteData }) {
           <NewsletterForm />
         </div>
       </div>
-      <div className="border-t border-white/10 py-5 text-center text-xs text-quick-silver">
+      <div className="border-t border-orange-100 py-5 text-center text-xs text-quick-silver">
         {s.copyrightText ?? `© ${new Date().getFullYear()} ${s.name}. All rights reserved.`}
       </div>
     </footer>

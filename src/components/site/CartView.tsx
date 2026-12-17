@@ -12,17 +12,17 @@ export default function CartView({ currency }: { currency: string }) {
   function update(next: CartLine[]) { setLines(next); saveCart(next); }
   const estimate = lines.reduce((s, l) => s + l.unitEstimate * l.quantity, 0);
   if (!lines.length) return (
-    <div className="rounded-md border border-white/10 bg-eerie-1 p-10 text-center">
+    <div className="rounded-3xl border border-orange-100 bg-eerie-1 p-10 text-center">
       <p className="font-display text-2xl">Your cart is empty</p>
       <p className="mt-2 text-sm text-quick-silver">Browse the menu and add a dish to get started.</p>
-      <Link href="/menu" className="mt-6 inline-block rounded-sm bg-gold px-6 py-3 text-sm font-semibold uppercase tracking-widest text-black">View menu</Link>
+      <Link href="/menu" className="mt-6 inline-block rounded-full bg-gold px-6 py-3 text-sm font-semibold uppercase tracking-widest text-white">View menu</Link>
     </div>);
   return (
     <div>
-      <ul className="divide-y divide-white/10 rounded-md border border-white/10 bg-eerie-1">
+      <ul className="divide-y divide-white/10 rounded-3xl border border-orange-100 bg-eerie-1">
         {lines.map((l) => (
           <li key={l.key} className="flex flex-wrap items-center gap-4 p-4">
-            {l.imagePath && <Image src={l.imagePath} alt={l.name} width={72} height={72} className="h-[72px] w-[72px] rounded-sm object-cover" />}
+            {l.imagePath && <Image src={l.imagePath} alt={l.name} width={72} height={72} className="h-[72px] w-[72px] rounded-full object-cover" />}
             <div className="min-w-0 flex-1">
               <p className="font-display text-lg">{l.name}</p>
               <p className="text-sm text-quick-silver">
@@ -35,7 +35,7 @@ export default function CartView({ currency }: { currency: string }) {
               <input type="number" min={1} max={50} value={l.quantity} aria-label={`Quantity for ${l.name}`}
                 onChange={(e) => update(lines.map((x) => x.key === l.key
                   ? { ...x, quantity: Math.min(50, Math.max(1, Number(e.target.value) || 1)) } : x))}
-                className="w-20 rounded-sm border border-white/15 bg-smoky-2 px-3 py-2 outline-none focus:border-gold" />
+                className="w-20 rounded-full border border-orange-100 bg-smoky-2 px-3 py-2 outline-none focus:border-gold" />
             </label>
             <p className="w-28 text-right font-display text-lg">{formatPrice(l.unitEstimate * l.quantity, currency)}</p>
             <span className="flex flex-col gap-1">
@@ -52,8 +52,8 @@ export default function CartView({ currency }: { currency: string }) {
           <span className="block text-xs">Tax, service charge, delivery fee and coupons are calculated exactly at checkout.</span></p>
       </div>
       <div className="mt-6 flex flex-wrap gap-3">
-        <Link href="/menu" className="rounded-sm border border-gold px-6 py-3 text-sm uppercase tracking-widest text-gold hover:bg-gold hover:text-black">Add more dishes</Link>
-        <Link href="/checkout" className="rounded-sm bg-gold px-6 py-3 text-sm font-semibold uppercase tracking-widest text-black hover:bg-gold-dark">Checkout →</Link>
+        <Link href="/menu" className="rounded-full border border-gold px-6 py-3 text-sm uppercase tracking-widest text-gold hover:bg-gold hover:text-white">Add more dishes</Link>
+        <Link href="/checkout" className="rounded-full bg-gold px-6 py-3 text-sm font-semibold uppercase tracking-widest text-white hover:bg-gold-dark">Checkout →</Link>
       </div>
     </div>
   );

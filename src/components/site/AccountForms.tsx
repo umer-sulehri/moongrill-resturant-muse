@@ -3,16 +3,16 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
-const input = 'w-full rounded-sm border border-white/15 bg-eerie-1 px-4 py-3 outline-none placeholder:text-quick-silver focus:border-gold';
+const input = 'w-full rounded-full border border-orange-100 bg-eerie-1 px-4 py-3 outline-none placeholder:text-quick-silver focus:border-gold';
 const label = 'block text-xs uppercase tracking-[0.25em] text-gold mb-2';
-const btn = 'w-full rounded-sm bg-gold px-6 py-3.5 text-sm font-semibold uppercase tracking-widest text-black hover:bg-gold-dark disabled:opacity-50';
+const btn = 'w-full rounded-full bg-gold px-6 py-3.5 text-sm font-semibold uppercase tracking-widest text-white hover:bg-gold-dark disabled:opacity-50';
 
 function Shell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="mx-auto max-w-md px-4 py-16">
       <h1 className="font-display text-center text-4xl">{title}</h1>
       <div className="mx-auto mt-4 h-px w-24 bg-gold/60" aria-hidden />
-      <div className="mt-10 rounded-md border border-white/10 bg-eerie-1 p-8">{children}</div>
+      <div className="mt-10 rounded-3xl border border-orange-100 bg-eerie-1 p-8">{children}</div>
     </div>
   );
 }
@@ -105,7 +105,7 @@ export function ForgotForm() {
         <input id="fp-email" type="email" required autoComplete="email" className={input} value={email}
           onChange={(e) => setEmail(e.target.value)} /></div>
       {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
-      {message && <p className="rounded-sm border border-gold/40 bg-gold/10 px-4 py-3 text-sm">{message}</p>}
+      {message && <p className="rounded-full border border-gold/40 bg-gold/10 px-4 py-3 text-sm">{message}</p>}
       {devToken && <p className="text-sm text-quick-silver">Local development token:{' '}
         <Link href={`/account/reset?token=${encodeURIComponent(devToken)}`}
           className="break-all text-gold hover:underline">open reset form</Link></p>}

@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-const input = 'w-full rounded-sm border border-white/15 bg-eerie-1 px-3 py-2.5 outline-none focus:border-gold placeholder:text-quick-silver';
+const input = 'w-full rounded-full border border-orange-100 bg-eerie-1 px-3 py-2.5 outline-none focus:border-gold placeholder:text-quick-silver';
 export default function ContactForm() {
   const [state, setState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
   const [msg, setMsg] = useState('');
@@ -28,7 +28,7 @@ export default function ContactForm() {
       <div><label className="mb-1 block text-sm" htmlFor="c-message">Message *</label>
         <textarea id="c-message" name="message" required rows={6} className={input} placeholder="Write your message…" /></div>
       {msg && <p role="status" className={`text-sm ${state === 'error' ? 'text-red-400' : 'text-gold'}`}>{msg}</p>}
-      <button disabled={state === 'busy'} className="rounded-sm bg-gold px-8 py-3 text-sm font-semibold uppercase tracking-widest text-black disabled:opacity-50">
+      <button disabled={state === 'busy'} className="rounded-full bg-gold px-8 py-3 text-sm font-semibold uppercase tracking-widest text-white disabled:opacity-50">
         {state === 'busy' ? 'Sending…' : 'Send Message'}
       </button>
     </form>
