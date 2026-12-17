@@ -142,5 +142,42 @@ export async function seedPhase2(prisma: PrismaClient, restaurantId: string) {
       code: 'DEMO10', discountType: 'PERCENT', discountValue: 10, isActive: true,
     } });
   }
+  // Phase 3 demo additions: subcategory, gallery, required group, service prices, schedule.
+  const bbq = await prisma.menuCategory.findUnique({ where: { restaurantId_slug: { restaurantId, slug: 'bbq-grill' } } });
+  if (bbq) {
+    await prisma.menuCategory.upsert({
+      where: { restaurantId_slug: { restaurantId, slug: 'tikka-specials' } }, update: {},
+      create: { restaurantId, parentId: bbq.id, name: 'Tikka Specials', slug: 'tikka-specials',
+        description: 'Demo subcategory — tikka cuts from the charcoal grill.', sortOrder: 1 },
+    });
+  }
+  if (biryani) {
+    await prisma.menuItem.update({ where: { id: biryani.id }, data: {
+      sku: 'MG-BIR-001', ingredients: 'Basmati rice, chicken, yogurt, saffron, fried onion, whole spices (demo)',
+      costPrice: 260, deliveryPrice: 620, taxClass: 'standard',
+    } });
+    if ((await prisma.menuItemImage.count({ where: { menuItemId: biryani.id } })) === 0) {
+      await prisma.menuItemImage.createMany({ data: [
+        { menuItemId: biryani.id, imagePath: '/assets/dish-biryani.jpg', altText: 'Chicken dum biryani (demo)', sortOrder: 1 },
+        { menuItemId: biryani.id, imagePath: '/assets/hero-biryani.jpg', altText: 'Biryani handi (demo)', sortOrder: 2 },
+      ] });
+    }
+    const drinkGroup = await prisma.addOnGroup.findFirst({ where: { menuItemId: biryani.id, name: 'Choose a drink' } });
+    if (!drinkGroup) {
+      const g = await prisma.addOnGroup.create({ data: { menuItemId: biryani.id, name: 'Choose a drink', minSelect: 1, maxSelect: 1, isRequired: true, sortOrder: 2 } });
+      await prisma.addOn.createMany({ data: [
+        { groupId: g.id, name: 'Soft drink (can)', priceDelta: 120, sortOrder: 1 },
+        { groupId: g.id, name: 'Mineral water', priceDelta: 80, sortOrder: 2 },
+        { groupId: g.id, name: 'No drink', priceDelta: 0, sortOrder: 3 },
+      ] });
+    }
+  }
+  const platterRow = await prisma.menuItem.findUnique({ where: { restaurantId_slug: { restaurantId, slug: 'mixed-grill-platter' } } });
+  if (platterRow) {
+    await prisma.menuItem.update({ where: { id: platterRow.id }, data: {
+      sku: 'MG-BBQ-001', ingredients: 'Chicken tikka, seekh kebab, wings, naan (demo)', costPrice: 1800,
+      availableDays: [5, 6, 0], availableFrom: '17:00', availableTo: '23:00',
+    } });
+  }
   console.log('Phase 2 demo CMS + menu seeded.');
 }

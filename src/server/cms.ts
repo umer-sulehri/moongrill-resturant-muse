@@ -39,12 +39,12 @@ export async function getSiteData() {
       prisma.galleryImage.findMany({ where: { restaurantId: rid, isVisible: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }),
       prisma.eventPost.findMany({ where: { restaurantId: rid, isPublished: true }, orderBy: [{ startsAt: 'asc' }, { createdAt: 'desc' }] }),
       prisma.menuCategory.findMany({
-        where: { restaurantId: rid, isActive: true, showOnWebsite: true },
+        where: { restaurantId: rid, isActive: true, showOnWebsite: true, archivedAt: null },
         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
         include: { _count: { select: { items: { where: { isActive: true } } } } },
       }),
       prisma.menuItem.findMany({
-        where: { restaurantId: rid, isActive: true, isFeatured: true },
+        where: { restaurantId: rid, isActive: true, archivedAt: null, isFeatured: true, category: { isActive: true, showOnWebsite: true, archivedAt: null } },
         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], take: 8,
         include: { category: true, variants: { orderBy: { sortOrder: 'asc' } }, addOnGroups: { include: { addOns: true }, orderBy: { sortOrder: 'asc' } } },
       }),
@@ -58,34 +58,75 @@ export async function getSiteData() {
 }
 export type SiteData = NonNullable<Awaited<ReturnType<typeof getSiteData>>>;
 
-/** Public menu with optional search + category slug filter. */
-export async function getMenu(opts: { search?: string; categorySlug?: string } = {}) {
+/** Public menu: search, category/subcategory, dietary, price, availability, service filters (§6.3).
+ *  Cost price is never selected for public payloads. */
+export type MenuFilters = { search?: string; categorySlug?: string; dietary?: string;
+  maxPrice?: number; availableOnly?: boolean; service?: import('@/lib/menu').ServiceType };
+const PUBLIC_ITEM = {
+  id: true, name: true, slug: true, sku: true, description: true, imagePath: true,
+  price: true, compareAtPrice: true, dineInPrice: true, pickupPrice: true, deliveryPrice: true,
+  ingredients: true, allergens: true, dietary: true, prepTimeMinutes: true,
+  isFeatured: true, isPopular: true, isNew: true, isAvailable: true, isActive: true, archivedAt: true,
+  dineInEnabled: true, pickupEnabled: true, deliveryEnabled: true,
+  availableDays: true, availableFrom: true, availableTo: true, soldOutUntil: true, sortOrder: true,
+  category: true,
+  images: { orderBy: { sortOrder: 'asc' as const } },
+  variants: { where: { isAvailable: true }, orderBy: { sortOrder: 'asc' as const } },
+  addOnGroups: { orderBy: { sortOrder: 'asc' as const }, include: { addOns: { where: { isAvailable: true }, orderBy: { sortOrder: 'asc' as const } } } },
+} as const;
+
+export async function getMenu(opts: MenuFilters = {}) {
+  const { itemAvailability, servicePrice } = await import('@/lib/menu');
   const restaurant = await getRestaurant();
-  if (!restaurant) return { categories: [], items: [] };
+  if (!restaurant) return { categories: [], items: [], promotions: [] };
   const search = opts.search?.trim();
-  const [categories, items] = await Promise.all([
-    prisma.menuCategory.findMany({
-      where: { restaurantId: restaurant.id, isActive: true, showOnWebsite: true },
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-    }),
+  const categories = await prisma.menuCategory.findMany({
+    where: { restaurantId: restaurant.id, isActive: true, showOnWebsite: true, archivedAt: null },
+    orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+  });
+  let categoryIds: string[] | undefined;
+  if (opts.categorySlug) {
+    const cat = categories.find((c) => c.slug === opts.categorySlug);
+    categoryIds = cat ? [cat.id, ...categories.filter((c) => c.parentId === cat.id).map((c) => c.id)] : [];
+  }
+  const [rawItems, promotions] = await Promise.all([
     prisma.menuItem.findMany({
       where: {
-        restaurantId: restaurant.id, isActive: true,
-        ...(opts.categorySlug ? { category: { slug: opts.categorySlug } } : {}),
+        restaurantId: restaurant.id, isActive: true, archivedAt: null,
+        category: { isActive: true, showOnWebsite: true, archivedAt: null },
+        ...(categoryIds ? { categoryId: { in: categoryIds } } : {}),
+        ...(opts.dietary ? { dietary: { has: opts.dietary } } : {}),
         ...(search ? { OR: [
           { name: { contains: search, mode: 'insensitive' as const } },
           { description: { contains: search, mode: 'insensitive' as const } },
+          { ingredients: { contains: search, mode: 'insensitive' as const } },
         ] } : {}),
       },
       orderBy: [{ category: { sortOrder: 'asc' } }, { sortOrder: 'asc' }, { name: 'asc' }],
-      include: {
-        category: true,
-        variants: { where: { isAvailable: true }, orderBy: { sortOrder: 'asc' } },
-        addOnGroups: { orderBy: { sortOrder: 'asc' }, include: { addOns: { where: { isAvailable: true }, orderBy: { sortOrder: 'asc' } } } },
-      },
+      select: PUBLIC_ITEM,
     }),
+    prisma.promotion.findMany({ where: { restaurantId: restaurant.id, isActive: true }, orderBy: { createdAt: 'desc' } }),
   ]);
-  return { categories, items };
+  const now = new Date();
+  let items = rawItems.map((item) => ({ ...item, availability: itemAvailability(item, now, opts.service) }));
+  if (opts.maxPrice != null) items = items.filter((i) => servicePrice(i, opts.service) <= opts.maxPrice!);
+  if (opts.availableOnly) items = items.filter((i) => i.availability.available);
+  if (opts.service) items = items.filter((i) => i.availability.services.includes(opts.service!));
+  return { categories, items, promotions };
+}
+
+export async function getMenuItem(slug: string) {
+  const { itemAvailability } = await import('@/lib/menu');
+  const restaurant = await getRestaurant();
+  if (!restaurant) return null;
+  const item = await prisma.menuItem.findFirst({
+    where: { restaurantId: restaurant.id, slug, isActive: true, archivedAt: null,
+      category: { isActive: true, showOnWebsite: true, archivedAt: null } },
+    select: PUBLIC_ITEM,
+  });
+  if (!item) return null;
+  const promotions = await prisma.promotion.findMany({ where: { restaurantId: restaurant.id, isActive: true } });
+  return { item: { ...item, availability: itemAvailability(item) }, promotions, currency: restaurant.currency };
 }
 
 /** CMS write used by the admin settings form; validated, then reflected by getSiteData(). */

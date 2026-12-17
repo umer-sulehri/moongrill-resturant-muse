@@ -385,6 +385,7 @@ model MenuCategory {
   dineInEnabled   Boolean        @default(true)
   pickupEnabled   Boolean        @default(true)
   deliveryEnabled Boolean        @default(true)
+  archivedAt      DateTime?
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
   items           MenuItem[]
@@ -422,8 +423,19 @@ model MenuItem {
   dineInEnabled   Boolean       @default(true)
   pickupEnabled   Boolean       @default(true)
   deliveryEnabled Boolean       @default(true)
+  dineInPrice     Decimal?      @db.Decimal(10, 2)
+  pickupPrice     Decimal?      @db.Decimal(10, 2)
+  deliveryPrice   Decimal?      @db.Decimal(10, 2)
+  costPrice       Decimal?      @db.Decimal(10, 2) // admin-only, never exposed publicly
+  availableDays   Int[]         @default([]) // 0=Sun..6=Sat; empty = every day
+  availableFrom   String? // "HH:MM" local; null = all day
+  availableTo     String?
+  soldOutUntil    DateTime?
+  stockManaged    Boolean       @default(false) // opt-in stock availability (Phase 7)
+  archivedAt      DateTime?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
+  images          MenuItemImage[]
   variants        MenuVariant[]
   addOnGroups     AddOnGroup[]
   promotions      Promotion[]
@@ -500,4 +512,17 @@ model Promotion {
 
   @@index([restaurantId, isActive])
   @@map("promotions")
+}
+
+model MenuItemImage {
+  id         String   @id @default(cuid())
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  imagePath  String
+  altText    String?
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@index([menuItemId, sortOrder])
+  @@map("menu_item_images")
 }

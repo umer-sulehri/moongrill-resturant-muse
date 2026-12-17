@@ -4,7 +4,7 @@ import ImageField from './ImageField';
 export type FieldDef = {
   name: string; label: string;
   type?: 'text' | 'textarea' | 'number' | 'checkbox' | 'select' | 'image' | 'datetime-local';
-  options?: string[]; required?: boolean; step?: string; hint?: string;
+  options?: (string | { value: string; label: string })[]; required?: boolean; step?: string; hint?: string;
 };
 export type Row = Record<string, unknown> & { id: string };
 
@@ -27,8 +27,10 @@ export function FieldInput({ field, value }: { field: FieldDef; value?: unknown 
       {field.type === 'textarea' ? (
         <textarea name={field.name} defaultValue={v} rows={3} required={field.required} className={inputCls} />
       ) : field.type === 'select' ? (
-        <select name={field.name} defaultValue={v || field.options?.[0]} className={inputCls}>
-          {field.options?.map((o) => <option key={o} value={o}>{o}</option>)}
+        <select name={field.name} defaultValue={v} className={inputCls}>
+          {field.options?.map((o) => typeof o === 'string'
+            ? <option key={o} value={o}>{o}</option>
+            : <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       ) : (
         <input name={field.name} type={field.type ?? 'text'} step={field.step} defaultValue={v} required={field.required} className={inputCls} />

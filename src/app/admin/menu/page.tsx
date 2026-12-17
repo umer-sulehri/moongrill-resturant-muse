@@ -1,13 +1,15 @@
 import { redirect } from 'next/navigation';
-import { deleteMenuItem, saveMenuItem } from '@/app/admin/actions';
+import { archiveMenuRecord, deleteMenuItem, saveMenuItem } from '@/app/admin/actions';
 import EntityManager, { FieldInput, Flash, type FieldDef, type Row } from '@/components/admin/EntityManager';
 import { getCurrentUser, hasPermission } from '@/lib/auth/session';
 import { prisma } from '@/lib/db/prisma';
 import { formatPrice } from '@/lib/format';
 
 const BACK = '/admin/menu';
-const CATEGORY: FieldDef[] = [
+const categoryFields = (parents: { id: string; name: string }[]): FieldDef[] => [
   { name: 'name', label: 'Category name', required: true },
+  { name: 'parentId', label: 'Parent category (blank = top level)', type: 'select',
+    options: [{ value: '', label: '— Top level —' }, ...parents.map((p) => ({ value: p.id, label: p.name }))] },
   { name: 'description', label: 'Description', type: 'textarea' },
   { name: 'imagePath', label: 'Image', type: 'image' },
   { name: 'sortOrder', label: 'Display order', type: 'number' },
@@ -33,7 +35,7 @@ async function loadItems(rid: string) {
   return prisma.menuItem.findMany({
     where: { restaurantId: rid },
     orderBy: [{ category: { sortOrder: 'asc' } }, { sortOrder: 'asc' }, { name: 'asc' }],
-    include: { category: true, variants: { orderBy: { sortOrder: 'asc' } }, addOnGroups: { include: { addOns: { orderBy: { sortOrder: 'asc' } } }, orderBy: { sortOrder: 'asc' } } },
+    include: { category: true, images: { orderBy: { sortOrder: 'asc' } }, variants: { orderBy: { sortOrder: 'asc' } }, addOnGroups: { include: { addOns: { orderBy: { sortOrder: 'asc' } } }, orderBy: { sortOrder: 'asc' } } },
   });
 }
 
@@ -61,11 +63,24 @@ function ItemForm({ item, categories, currency }: { item?: ItemRow; categories: 
     { name: 'dineInEnabled', label: 'Dine-in', type: 'checkbox' },
     { name: 'pickupEnabled', label: 'Pickup', type: 'checkbox' },
     { name: 'deliveryEnabled', label: 'Delivery', type: 'checkbox' },
+    { name: 'dineInPrice', label: `Dine-in price override (${currency})`, type: 'number', step: '0.01' },
+    { name: 'pickupPrice', label: `Pickup price override (${currency})`, type: 'number', step: '0.01' },
+    { name: 'deliveryPrice', label: `Delivery price override (${currency})`, type: 'number', step: '0.01' },
+    { name: 'costPrice', label: `Cost estimate (${currency}, admin-only)`, type: 'number', step: '0.01' },
+    { name: 'availableFrom', label: 'Available from (HH:MM, blank = all day)' },
+    { name: 'availableTo', label: 'Available until (HH:MM)' },
+    { name: 'soldOutUntil', label: 'Sold out until (optional)', type: 'datetime-local' },
+    { name: 'stockManaged', label: 'Stock-managed availability (Phase 7)', type: 'checkbox' },
   ];
   const values: Record<string, unknown> = item ? {
     ...item,
     price: String(item.price), compareAtPrice: item.compareAtPrice != null ? String(item.compareAtPrice) : '',
     allergens: item.allergens.join(', '), dietary: item.dietary.join(', '),
+    dineInPrice: item.dineInPrice != null ? String(item.dineInPrice) : '',
+    pickupPrice: item.pickupPrice != null ? String(item.pickupPrice) : '',
+    deliveryPrice: item.deliveryPrice != null ? String(item.deliveryPrice) : '',
+    costPrice: item.costPrice != null ? String(item.costPrice) : '',
+    soldOutUntil: item.soldOutUntil ? item.soldOutUntil.toISOString().slice(0, 16) : '',
   } : { isAvailable: true, isActive: true, dineInEnabled: true, pickupEnabled: true, deliveryEnabled: true };
   return (
     <form action={saveMenuItem} className="grid gap-4 sm:grid-cols-2">
@@ -77,17 +92,33 @@ function ItemForm({ item, categories, currency }: { item?: ItemRow; categories: 
         </select>
       </label>
       {fields.map((f) => <FieldInput key={f.name} field={f} value={values[f.name] ?? v(f.name as keyof ItemRow)} />)}
+      <fieldset className="text-sm sm:col-span-2">
+        <legend className="mb-1 font-medium">Available days (none ticked = every day)</legend>
+        <div className="flex flex-wrap gap-3">
+          {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((d, i) => (
+            <label key={d} className="flex items-center gap-1.5">
+              <input type="checkbox" name="availableDays" value={i} defaultChecked={item?.availableDays.includes(i)} /> {d}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <label className="block text-sm sm:col-span-2">
-        <span className="mb-1 block font-medium">Variants — one per line: Name | price difference</span>
-        <textarea name="variants" rows={3} className="w-full rounded border border-neutral-300 px-3 py-2 font-mono text-sm"
-          placeholder={'Single | 0\nFamily (serves 4) | 1450'}
-          defaultValue={item?.variants.map((x) => `${x.name} | ${x.priceDelta}`).join('\n') ?? ''} />
+        <span className="mb-1 block font-medium">Gallery images — one per line: path | alt text</span>
+        <textarea name="images" rows={2} className="w-full rounded border border-neutral-300 px-3 py-2 font-mono text-sm"
+          placeholder={'/assets/dish.jpg | Plated dish'}
+          defaultValue={item?.images.map((im) => `${im.imagePath} | ${im.altText ?? ''}`).join('\n') ?? ''} />
       </label>
       <label className="block text-sm sm:col-span-2">
-        <span className="mb-1 block font-medium">Add-ons — one per line: Group | Add-on name | price</span>
+        <span className="mb-1 block font-medium">Variants — one per line: Name | price difference | available (yes/no) | default (yes/no)</span>
+        <textarea name="variants" rows={3} className="w-full rounded border border-neutral-300 px-3 py-2 font-mono text-sm"
+          placeholder={'Single | 0\nFamily (serves 4) | 1450'}
+          defaultValue={item?.variants.map((x) => `${x.name} | ${x.priceDelta} | ${x.isAvailable ? 'yes' : 'no'} | ${x.isDefault ? 'yes' : 'no'}`).join('\n') ?? ''} />
+      </label>
+      <label className="block text-sm sm:col-span-2">
+        <span className="mb-1 block font-medium">Add-ons — one per line: Group | min | max | required (yes/no) | Add-on name | price | available (yes/no)</span>
         <textarea name="addons" rows={3} className="w-full rounded border border-neutral-300 px-3 py-2 font-mono text-sm"
-          placeholder={'Extras | Extra raita | 80\nExtras | Shami kebab | 150'}
-          defaultValue={item?.addOnGroups.flatMap((g) => g.addOns.map((a) => `${g.name} | ${a.name} | ${a.priceDelta}`)).join('\n') ?? ''} />
+          placeholder={'Extras | 0 | 3 | no | Extra raita | 80 | yes\nDrink | 1 | 1 | yes | Soft drink | 120 | yes'}
+          defaultValue={item?.addOnGroups.flatMap((g) => g.addOns.map((a) => `${g.name} | ${g.minSelect} | ${g.maxSelect} | ${g.isRequired ? 'yes' : 'no'} | ${a.name} | ${a.priceDelta} | ${a.isAvailable ? 'yes' : 'no'}`)).join('\n') ?? ''} />
       </label>
       <div className="sm:col-span-2">
         <button className="rounded bg-neutral-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-neutral-700">{item ? 'Save dish' : 'Create dish'}</button>
@@ -124,8 +155,22 @@ export default async function AdminMenuPage({ searchParams }: { searchParams: Pr
       <div className="mt-6"><Flash searchParams={await searchParams} /></div>
       {!canManage && <p className="mb-5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">Read-only: editing requires the <code>menu.manage</code> permission.</p>}
       <div className="space-y-8">
-        <EntityManager title="Categories" entity="menuCategory" backTo={BACK} fields={CATEGORY} rows={plain(categories)}
-          summary={(r) => `${r.name} ${r.isActive ? '' : '(inactive)'}`} />
+        <EntityManager title="Categories" entity="menuCategory" backTo={BACK} fields={categoryFields(categories.filter((c) => !c.parentId))} rows={plain(categories)}
+          summary={(r) => `${r.name} · /${r.slug}${r.parentId ? ' · subcategory' : ''}${r.archivedAt ? ' · archived' : ''} ${r.isActive ? '' : '(inactive)'}`} />
+        <section className="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm">
+          <h2 className="text-lg font-semibold">Archive / restore categories</h2>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {categories.map((c) => (
+              <form key={c.id} action={archiveMenuRecord.bind(null, 'category')}>
+                <input type="hidden" name="id" value={c.id} />
+                {c.archivedAt && <input type="hidden" name="restore" value="true" />}
+                <button className="rounded border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-50">
+                  {c.archivedAt ? 'Restore' : 'Archive'} {c.name}{c.archivedAt ? ' (archived)' : ''}
+                </button>
+              </form>
+            ))}
+          </div>
+        </section>
         <section className="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm">
           <h2 className="text-lg font-semibold">Dishes <span className="text-sm font-normal text-neutral-500">({items.length})</span></h2>
           {items.length === 0 && <p className="mt-3 text-sm text-neutral-500">No dishes yet — create a category first, then add a dish below.</p>}
@@ -135,11 +180,16 @@ export default async function AdminMenuPage({ searchParams }: { searchParams: Pr
                 <summary className="cursor-pointer font-medium">
                   {item.name} <span className="text-sm font-normal text-neutral-500">
                     · {item.category.name} · {formatPrice(item.price, currency)}
-                    {item.isFeatured ? ' · featured' : ''}{!item.isAvailable ? ' · sold out' : ''}{!item.isActive ? ' · hidden' : ''}
+                    {item.isFeatured ? ' · featured' : ''}{!item.isAvailable ? ' · sold out' : ''}{!item.isActive ? ' · hidden' : ''}{item.archivedAt ? ' · archived' : ''}
                   </span>
                 </summary>
                 <div className="mt-4"><ItemForm item={item} categories={categories} currency={currency} /></div>
-                <form action={deleteMenuItem} className="mt-3">
+                <form action={archiveMenuRecord.bind(null, 'item')} className="mt-3 inline-block mr-2">
+                  <input type="hidden" name="id" value={item.id} />
+                  {item.archivedAt && <input type="hidden" name="restore" value="true" />}
+                  <button className="rounded border border-neutral-300 px-4 py-2 text-sm hover:bg-neutral-50">{item.archivedAt ? 'Restore dish' : 'Archive dish'}</button>
+                </form>
+                <form action={deleteMenuItem} className="mt-3 inline-block">
                   <input type="hidden" name="id" value={item.id} />
                   <button className="rounded border border-red-300 px-4 py-2 text-sm text-red-700 hover:bg-red-50">Delete dish</button>
                 </form>

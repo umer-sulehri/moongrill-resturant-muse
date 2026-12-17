@@ -5,6 +5,7 @@ import { ZodError } from 'zod';
 import { getCurrentUser, hasPermission } from '@/lib/auth/session';
 import { prisma } from '@/lib/db/prisma';
 import { menuItemSchema } from '@/lib/validation/cms';
+import { validateGroupRules } from '@/lib/menu';
 import { uniqueSlug, updateOpeningHours, updateSiteSettings } from '@/server/cms';
 
 async function requirePerm(key: string) {
@@ -83,6 +84,13 @@ export async function saveEntity(entity: string, backTo: string, fd: FormData) {
   }
   if (entity === 'menuCategory') {
     data.slug = await uniqueSlug('menuCategory', user.restaurantId, String(data.name), id ?? undefined);
+    const parentId = str(fd, 'parentId');
+    if (parentId && parentId === id) redirect(`${backTo}?error=${encodeURIComponent('A category cannot be its own parent.')}`);
+    if (parentId) {
+      const parent = await prisma.menuCategory.findFirst({ where: { id: parentId, restaurantId: user.restaurantId } });
+      if (!parent || parent.parentId) redirect(`${backTo}?error=${encodeURIComponent('Parent must be a top-level category.')}`);
+    }
+    data.parentId = parentId;
   }
   try {
     if (id) {
@@ -139,19 +147,31 @@ export async function saveMenuItem(fd: FormData) {
       isAvailable: bool(fd, 'isAvailable'), isActive: bool(fd, 'isActive'),
       sortOrder: num(fd, 'sortOrder'),
       dineInEnabled: bool(fd, 'dineInEnabled'), pickupEnabled: bool(fd, 'pickupEnabled'), deliveryEnabled: bool(fd, 'deliveryEnabled'),
+      dineInPrice: str(fd, 'dineInPrice') ? num(fd, 'dineInPrice') : null,
+      pickupPrice: str(fd, 'pickupPrice') ? num(fd, 'pickupPrice') : null,
+      deliveryPrice: str(fd, 'deliveryPrice') ? num(fd, 'deliveryPrice') : null,
+      costPrice: str(fd, 'costPrice') ? num(fd, 'costPrice') : null,
+      availableDays: fd.getAll('availableDays').map((v) => Number(v)).filter((v) => v >= 0 && v <= 6),
+      availableFrom: str(fd, 'availableFrom'), availableTo: str(fd, 'availableTo'),
+      soldOutUntil: date(fd, 'soldOutUntil'),
+      stockManaged: bool(fd, 'stockManaged'),
+      images: parseLines(String(fd.get('images') ?? '')).map((p) => ({ imagePath: p[0], altText: p[1] ?? '' })),
     });
   } catch (e) {
     const msg = e instanceof ZodError ? e.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') : 'Invalid menu item.';
     redirect(`/admin/menu?error=${encodeURIComponent(msg)}`);
   }
   const slug = await uniqueSlug('menuItem', user.restaurantId, parsed!.name, id ?? undefined);
+  const { images: imageRows, ...itemFields } = parsed!;
   const data = {
-    ...parsed!, slug,
+    ...itemFields, slug,
     sku: parsed!.sku ?? null, description: parsed!.description ?? null, imagePath: parsed!.imagePath ?? null,
     ingredients: parsed!.ingredients ?? null, kitchenStation: parsed!.kitchenStation ?? null, taxClass: parsed!.taxClass ?? null,
   };
+  const yes = (v?: string) => v == null || v === '' || /^(y|yes|true|1)$/i.test(v);
   const variants = parseLines(String(fd.get('variants') ?? '')).map((p, i) => ({
-    name: p[0], priceDelta: Number(p[1]) || 0, isDefault: i === 0, sortOrder: i + 1,
+    name: p[0], priceDelta: Number(p[1]) || 0, isAvailable: yes(p[2]),
+    isDefault: p[3] != null && p[3] !== '' ? yes(p[3]) : i === 0, sortOrder: i + 1,
   }));
   const addonLines = parseLines(String(fd.get('addons') ?? ''));
   try {
@@ -161,15 +181,34 @@ export async function saveMenuItem(fd: FormData) {
     await prisma.menuVariant.deleteMany({ where: { menuItemId: item.id } });
     if (variants.length) await prisma.menuVariant.createMany({ data: variants.map((v) => ({ ...v, menuItemId: item.id })) });
     await prisma.addOnGroup.deleteMany({ where: { menuItemId: item.id } });
-    const groups = new Map<string, { name: string; price: number }[]>();
-    for (const [group, name, price] of addonLines) {
-      if (!name) continue;
-      groups.set(group, [...(groups.get(group) ?? []), { name, price: Number(price) || 0 }]);
+    type GroupCfg = { minSelect: number; maxSelect: number; isRequired: boolean; addOns: { name: string; price: number; isAvailable: boolean }[] };
+    const groups = new Map<string, GroupCfg>();
+    for (const p of addonLines) {
+      // New: Group | min | max | required | Add-on | price | available · Legacy: Group | Add-on | price
+      const isNew = p.length >= 5 && /^\d+$/.test(p[1] ?? '');
+      const [groupName, cfg, addOnName, price, avail] = isNew
+        ? [p[0], { minSelect: Number(p[1]) || 0, maxSelect: Number(p[2]) || 0, isRequired: yes(p[3]) && p[3] !== '' }, p[4], Number(p[5]) || 0, yes(p[6])]
+        : [p[0], { minSelect: 0, maxSelect: 0, isRequired: false }, p[1], Number(p[2]) || 0, true];
+      if (!addOnName) continue;
+      const g = groups.get(groupName) ?? { ...cfg, addOns: [] };
+      Object.assign(g, cfg);
+      g.addOns.push({ name: addOnName, price, isAvailable: avail });
+      groups.set(groupName, g);
     }
+    for (const [groupName, g] of groups) {
+      const err = validateGroupRules({ name: groupName, ...g });
+      if (err) redirect(`/admin/menu?error=${encodeURIComponent(err)}`);
+      if (g.maxSelect === 0 && !g.isRequired) g.maxSelect = g.addOns.length;
+    }
+    await prisma.menuItemImage.deleteMany({ where: { menuItemId: item.id } });
+    if (imageRows.length) await prisma.menuItemImage.createMany({
+      data: imageRows.map((im, i) => ({ menuItemId: item.id, imagePath: im.imagePath, altText: im.altText ?? null, sortOrder: i + 1 })),
+    });
     let gi = 0;
-    for (const [groupName, addOns] of groups) {
-      const g = await prisma.addOnGroup.create({ data: { menuItemId: item.id, name: groupName, minSelect: 0, maxSelect: Math.max(1, addOns.length), sortOrder: ++gi } });
-      await prisma.addOn.createMany({ data: addOns.map((a, i) => ({ groupId: g.id, name: a.name, priceDelta: a.price, sortOrder: i + 1 })) });
+    for (const [groupName, g] of groups) {
+      const created = await prisma.addOnGroup.create({ data: { menuItemId: item.id, name: groupName,
+        minSelect: g.minSelect, maxSelect: g.maxSelect, isRequired: g.isRequired, sortOrder: ++gi } });
+      await prisma.addOn.createMany({ data: g.addOns.map((a, i) => ({ groupId: created.id, name: a.name, priceDelta: a.price, isAvailable: a.isAvailable, sortOrder: i + 1 })) });
     }
     await audit(user.id, id ? 'menuItem.update' : 'menuItem.create', 'menuItem', item.id);
   } catch {
@@ -188,6 +227,19 @@ export async function deleteMenuItem(fd: FormData) {
   }
   refresh();
   redirect('/admin/menu?saved=1');
+}
+
+/* ---------- Archive / restore (Phase 3) ---------- */
+export async function archiveMenuRecord(kind: 'item' | 'category', fd: FormData) {
+  const user = await requirePerm('menu.manage');
+  const id = str(fd, 'id'); const restore = bool(fd, 'restore');
+  if (id) {
+    const data = { archivedAt: restore ? null : new Date() };
+    if (kind === 'item') await prisma.menuItem.updateMany({ where: { id, restaurantId: user.restaurantId }, data });
+    else await prisma.menuCategory.updateMany({ where: { id, restaurantId: user.restaurantId }, data });
+    await audit(user.id, `${kind}.${restore ? 'restore' : 'archive'}`, kind, id);
+  }
+  refresh(); redirect('/admin/menu?saved=1');
 }
 
 /* ---------- Inbox: contact messages + newsletter ---------- */
